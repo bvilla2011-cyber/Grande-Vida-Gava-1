@@ -58,7 +58,7 @@ export class Actor {
   say(text, opts = {}) {
     if (this.speechCd > 0 && !opts.force) return 0;
     this.speechCd = opts.cd ?? 4;
-    const audio = this.game.audio.speak(this.voice, text, { pos: this.pos, profile: this.voiceProfile, lineId: opts.lineId, folder: this.resident ? 'civilians' : undefined });
+    const audio = this.game.audio.speak(this.voice, text, { pos: this.pos, profile: this.voiceProfile, lineId: opts.lineId, folder: opts.folder ?? (this.resident ? 'civilians' : undefined) });
     this.h.talking = audio.duration; this.game.ui.bark(this, text, audio.duration + 0.6);
     return audio.duration;
   }

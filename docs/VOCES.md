@@ -11,10 +11,10 @@ Mientras no exista el archivo, el juego reproduce un **murmullo sintetizado dist
 3. Añade la ruta relativa a `assets/audio/voices/manifest.json`, por ejemplo:
 
 ```json
-{ "files": ["salex/m1_call_01.mp3", "gratrock/m1_call_02.mp3"] }
+{ "files": ["salex/m1_call_01.mp3"], "durations": { "salex/m1_call_01.mp3": 1.2 } }
 ```
 
-El juego solo intenta cargar los archivos que aparecen en el manifiesto, así no hay errores 404 en consola.
+El juego solo intenta cargar los archivos que aparecen en el manifiesto, así no hay errores 404 en consola. La duración (segundos) sirve para que el subtítulo y el diálogo esperen justo lo que dura el audio.
 
 Las frases de vecinos (`civilians/`) se comparten entre todos los civiles; si quieres variedad, más adelante se pueden duplicar por voz (hombre/mujer/mayor).
 

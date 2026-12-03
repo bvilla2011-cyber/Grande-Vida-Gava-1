@@ -34,6 +34,8 @@
   "gollais/m2_tg_01.mp3",
   "gollais/m2_tg_02.mp3",
   "gollais/m2_tg_03.mp3",
+  "gratrock/gr_idle_01.mp3",
+  "gratrock/gr_idle_02.mp3",
   "gratrock/gr_idle_03.mp3",
   "gratrock/gr_idle_04.mp3",
   "gratrock/m1_call_02.mp3",
@@ -237,6 +239,8 @@
   "gratrock/m2_ans_01.mp3": 1.23,
   "gratrock/m2_ans_03.mp3": 2.43,
   "gratrock/gr_idle_03.mp3": 2.72,
-  "gratrock/gr_idle_04.mp3": 3.11
+  "gratrock/gr_idle_04.mp3": 3.11,
+  "gratrock/gr_idle_01.mp3": 3.16,
+  "gratrock/gr_idle_02.mp3": 2.77
  }
 }

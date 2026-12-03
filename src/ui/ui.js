@@ -37,6 +37,7 @@ export class UI {
   money(n) { this.notify(`${n > 0 ? '+' : ''}${n} €`, n > 0 ? 'cash' : 'bad'); }
   levelUp(l) { this.notify(`¡NIVEL ${l}! Tienes puntos para mejorar (K)`, 'level'); }
   flash(t, cls = '') { const f = $('#flash', this.root); f.textContent = t; f.className = 'show ' + cls; clearTimeout(this.flashT); this.flashT = setTimeout(() => (f.className = ''), 1300); }
+  hitMarker(blocked) { const c = $('#crosshair', this.root); c.classList.remove('hit', 'blk'); void c.offsetWidth; c.classList.add(blocked ? 'blk' : 'hit'); }
   combo(n) { const c = $('#combo', this.root); c.textContent = `COMBO x${n}`; c.className = 'show'; clearTimeout(this.comboT); this.comboT = setTimeout(() => (c.className = ''), 900); }
   hitDir(a) { const el = $('#hitdir', this.root); el.style.transform = `translate(-50%,-50%) rotate(${a}rad)`; el.className = 'show'; clearTimeout(this.hdT); this.hdT = setTimeout(() => (el.className = ''), 500); }
   prompt(t) { const p = $('#prompt', this.root); if (t) { p.innerHTML = `<b>${esc(this.g.input.keyName(this.g.input.bindings.interact))}</b> ${esc(t)}`; p.style.display = 'block'; } else p.style.display = 'none'; }
@@ -48,9 +49,40 @@ export class UI {
     this.subT = setTimeout(() => (s.innerHTML = ''), dur * 1000);
   }
   bark(actor, text, dur) { // frase ambiental sobre la cabeza del NPC
-    if (!actor || actor.isPlayer) return;
-    this.floating = this.floating.filter((f) => f.actor !== actor); const el = h(`<div class="bubble">${esc(text)}</div>`); $('#floating', this.root).append(el);
-    this.floating.push({ actor, el, until: performance.now() + dur * 1000 });
+    if (!actor || actor.isPlayer || actor.removed) return;
+    this.floating = this.floating.filter((f) => { if (f.actor === actor) { f.el.remove(); return false; } return true; });
+    const el = h(`<div class="bubble">${esc(text)}</div>`); el.style.display = 'none'; $('#floating', this.root).append(el);
+    this.floating.push({ actor, el, born: performance.now(), until: performance.now() + Math.min(7, Math.max(2.2, dur)) * 1000 });
+  }
+  clearBubbles() { for (const f of this.floating) f.el.remove(); this.floating = []; }
+  // Se llama en cada fotograma, después de dibujar (cámara actual), en cualquier modo de juego
+  updateBubbles() {
+    const g = this.g, p = g.player, now = performance.now();
+    const show = (g.mode === 'playing' || g.mode === 'choice') && !g.cinematic;
+    const myRoom = g.world.interiorAt(p.pos[0], p.pos[2])?.id || null, cam = g.player.camera().pos;
+    const cand = [];
+    this.floating = this.floating.filter((f) => {
+      const a = f.actor;
+      if (now > f.until || a.removed || a.state === 'dead' || !g.npcs.includes(a) && !g.zombies.includes(a)) { f.el.remove(); return false; }
+      f.el.style.display = 'none'; if (!show) return true;
+      const d = Math.hypot(a.pos[0] - cam[0], a.pos[2] - cam[2]);
+      if (d > 18 || (g.world.interiorAt(a.pos[0], a.pos[2])?.id || null) !== myRoom) return true;
+      // altura: cabeza real si está en el suelo; si no, por la estatura (no depende de que se haya dibujado)
+      const top = a.h.down ? [a.h.headPos[0], a.h.headPos[1] + 0.35, a.h.headPos[2]] : [a.pos[0], a.pos[1] + 1.78 * (a.h.s || 1) + 0.32, a.pos[2]];
+      const pr = g.renderer.project(top); if (!pr.visible) return true;
+      cand.push({ f, d, x: pr.x, y: pr.y }); return true;
+    });
+    // los más cercanos primero; máximo 4 a la vez y sin pisarse (se apilan hacia arriba)
+    cand.sort((a, b) => a.d - b.d); const placed = [];
+    for (const c of cand.slice(0, 4)) {
+      const el = c.f.el, sc = Math.max(0.72, 1 - c.d / 40); el.style.display = 'block';
+      const w = el.offsetWidth * sc, hh = el.offsetHeight * sc; let y = c.y;
+      for (let k = 0; k < 6; k++) { const hit = placed.find((r) => Math.abs(r.x - c.x) < (r.w + w) / 2 + 4 && Math.abs(r.y - y) < (r.h + hh) / 2 + 3); if (!hit) break; y = hit.y - (hit.h + hh) / 2 - 4; }
+      placed.push({ x: c.x, y, w, h: hh });
+      const age = (performance.now() - c.f.born) / 1000, left = (c.f.until - performance.now()) / 1000;
+      el.style.opacity = String(Math.min(1, age * 6, left * 3));
+      el.style.transform = `translate(${c.x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%) scale(${sc.toFixed(2)})`;
+    }
   }
   phone(p) {
     const el = $('#phone', this.root); if (!p) { el.className = ''; el.innerHTML = ''; return; }
@@ -91,7 +123,6 @@ export class UI {
     $('#crosshair', this.root).style.display = p.combatT > 0 ? 'block' : 'none';
     this.drawRadar();
     const now = performance.now();
-    this.floating = this.floating.filter((f) => { if (now > f.until || f.actor.removed) { f.el.remove(); return false; } const pr = g.renderer.project([f.actor.h.headPos[0], f.actor.h.headPos[1] + 0.45, f.actor.h.headPos[2]]); const d = Math.hypot(f.actor.pos[0] - p.pos[0], f.actor.pos[2] - p.pos[2]); f.el.style.display = pr.visible && d < 22 ? 'block' : 'none'; f.el.style.transform = `translate(${pr.x}px,${pr.y}px) translate(-50%,-100%)`; return true; });
   }
   drawRadar() {
     const g = this.g, c = this.radar, W = 220, R = 92, cx = W / 2, cy = W / 2, p = g.player, scale = 1.6;

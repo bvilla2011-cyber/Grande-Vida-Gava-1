@@ -151,11 +151,13 @@ export class Humanoid {
     if (!this.visible) return;
     const L = this.look, M = this.M, s = this.s, w = this.w, o = this.tmpM, shadow = lod < 2;
     this.lod = lod;
-    const D = (mesh, m, c, em = 0, layer = -1, keep = false) => r.draw(mesh, m.slice(), layer >= 100 && !keep ? (L.clothTint || WHITE) : c, em, shadow, layer);
+    let so = false; // «solo sombra»: en primera persona el cuerpo de Salex no se ve pero sí proyecta su sombra
+    const D = (mesh, m, c, em = 0, layer = -1, keep = false) => { const hid = so || this.shadowOnly; if (hid && !shadow) return; r.draw(mesh, m.slice(), layer >= 100 && !keep ? (L.clothTint || WHITE) : c, em, hid ? 'only' : shadow, layer); };
     const sp = lod ? U.lowSphere : U.sphere, lo = U.lowSphere, bx = U.box;
     const TOP = L.topLayer ?? -1, LEG = L.legLayer ?? -1, bulk = L.puffer ? 1.14 : 1;
     // tronco: pelvis, abdomen, pecho y hombros (pieza a pieza para que se doble con la columna)
     D(sp, part(o, M.hips, 0, 0.0, 0.005, 0.158 * w, 0.115 * s, 0.108 * w), L.pants, 0, LEG);
+    so = !!this.hideTorso;
     D(sp, part(o, M.spine, 0, 0.15 * s, 0.004, 0.148 * w * bulk, 0.16 * s, 0.104 * w * bulk), L.shirt, 0, TOP);
     D(sp, part(o, M.spine, 0, 0.04 * s, 0.006, 0.152 * w * bulk, 0.1 * s, 0.104 * w * bulk), L.shirt, 0, TOP); // cintura continua
     if (lod < 2) for (const sx of [-1, 1]) D(lo, part(o, M.hips, sx * 0.07 * w, -0.06 * s, 0.02, 0.085 * w, 0.09 * s, 0.09 * w), L.pants, 0, LEG); // cadera/glúteo
@@ -171,9 +173,11 @@ export class Humanoid {
       if (L.backpack) { D(bx, part(o, M.spine, 0, 0.32 * s, 0.17 * w, 0.27 * w, 0.36 * s, 0.13), L.backpack); D(bx, part(o, M.spine, 0, 0.2 * s, 0.24 * w, 0.22 * w, 0.14 * s, 0.05), L.backpack.map((c) => c * 0.8)); for (const sx of [-1, 1]) D(bx, part(o, M.spine, sx * 0.09 * w, 0.32 * s, -0.11 * w, 0.03, 0.34 * s, 0.015), L.backpack.map((c) => c * 0.7)); }
       if (L.apron) D(bx, part(o, M.spine, 0, 0.2 * s, -0.112 * w, 0.26 * w, 0.48 * s, 0.012), L.apron);
     }
-    if (!this.hideHead) { D(sp, part(o, M.head, 0, 0.045 * s, 0.004, 0.047 * w, 0.075 * s, 0.05 * w), L.skin); this.drawHead(r, U, D); }
+    if (!this.hideHead) { so = false; D(sp, part(o, M.head, 0, 0.045 * s, 0.004, 0.047 * w, 0.075 * s, 0.05 * w), L.skin); this.drawHead(r, U, D); }
+    else { so = true; D(sp, part(o, M.head, 0, 0.15 * s, 0, 0.09 * w, 0.12 * s, 0.1 * w), L.skin); }
+    so = !!this.hideArms;
     // brazos y manos
-    if (!this.hideArms) for (const side of ['L', 'R']) {
+    for (const side of ['L', 'R']) {
       const sh = M['sh' + side], el = M['el' + side], hd = M['hand' + side], sg = side === 'L' ? 1 : -1;
       const sleeveLong = L.sleeves !== 'short' && L.sleeves !== 'none';
       if (lod < 2) D(sp, part(o, sh, 0, -0.02, 0, 0.062 * w * bulk, 0.066, 0.064 * w * bulk), L.shirt, 0, L.sleeves === 'none' ? -1 : TOP);
@@ -181,10 +185,11 @@ export class Humanoid {
       D(sp, part(o, sh, 0, -0.135 * s, 0, 0.056 * w * bulk, 0.152 * s, 0.058 * w * bulk), L.sleeves === 'none' ? L.skin : L.shirt, 0, L.sleeves === 'none' ? -1 : TOP);
       D(sp, part(o, el, 0, -0.125 * s, 0, 0.046 * w * (sleeveLong ? bulk : 1), 0.138 * s, 0.048 * w * (sleeveLong ? bulk : 1)), sleeveLong ? L.shirt : L.skin, 0, sleeveLong ? TOP : -1);
       if (L.watch && side === 'L' && lod < 2) D(bx, part(o, el, 0, -0.235 * s, 0, 0.052 * w, 0.022, 0.054 * w), [0.75, 0.76, 0.8], 0.1);
-      this.drawHand(hd, sg, D, U, lod);
+      if (!so) this.drawHand(hd, sg, D, U, lod);
       if (L.holding && side === 'R' && lod < 2) D(U.cyl, part(o, hd, 0, -0.07, -0.03, 0.06, 0.11, 0.06), L.holding);
       if (this.phoneOut && side === 'R' && lod < 2) { D(bx, part(o, hd, 0.0, -0.1, -0.03, 0.012, 0.14, 0.07), [0.06, 0.06, 0.07]); D(bx, part(o, hd, -0.007, -0.1, -0.03, 0.002, 0.12, 0.06), [0.6, 0.75, 1.0], 1.2); }
     }
+    so = false;
     // piernas y zapatillas
     for (const side of ['L', 'R']) {
       D(sp, part(o, M['hip' + side], 0, -0.2 * s, 0, 0.082 * w, 0.235 * s, 0.084 * w), L.pants, 0, LEG);

@@ -13,13 +13,15 @@ export const MOVES = {
 
 // Lanza un ataque: anima y, en el fotograma activo, busca objetivos en el cono frontal
 export function attack(game, a, kind, side = 'L') {
-  const mv = MOVES[kind]; if (!a.canAct || a.attackCd > 0 || a.h.busy) return false;
+  const mv = MOVES[kind]; if (!a.canAct || a.attackCd > 0 || (a.h.busy && !a.isPlayer)) return false;
   const tired = a.sta < mv.sta;
   if (tired && a.isPlayer) { game.player.outOfBreath(); return false; }
   a.sta = Math.max(0, a.sta - mv.sta); a.attackCd = mv.cd / (a.stats.speed * (tired ? 0.7 : 1)); a.blocking = false;
   const speed = a.stats.speed * (tired ? 0.75 : 1) * (a.isPlayer && kind === 'jab' && game.prog.has('jab') ? 1.15 : 1);
   const onHit = () => resolve(game, a, kind, side, tired);
-  if (kind === 'push') a.h.play('push', { onHit });
+  // el jugador: el golpe conecta cuando llega el puño que se ve en pantalla (player.vmUpdate); el cuerpo solo anima la sombra
+  if (a.isPlayer) { a.pendingHit = onHit; if (!a.h.busy) a.h.play(kind === 'push' ? 'push' : 'punch', { side, kind, speed }); }
+  else if (kind === 'push') a.h.play('push', { onHit });
   else if (kind === 'bite') a.h.play('bite', { onHit });
   else if (kind === 'slam') a.h.play('slam', { onHit });
   else a.h.play('punch', { side, kind, speed, onHit });
@@ -79,6 +81,7 @@ export function hit(game, a, t, kind, side, tired) {
   t.hp -= dmg; t.stun += stun; t.lastHitBy = a; t.lastHurt = now; a.lastLand = now;
   if (counter && a.isPlayer) game.ui.flash('¡CONTRAATAQUE!', 'good');
   if (a.combo >= 2 && a.isPlayer && !blocked) game.ui.combo(a.combo + 1);
+  if (a.isPlayer) { game.fx.slowmo(blocked ? 0.35 : 0.06, blocked ? 0.04 : 0.07 + dmg / 300); game.player.shake = Math.min(1, game.player.shake + (blocked ? 0.06 : 0.12 + dmg / 120)); game.ui.hitMarker && game.ui.hitMarker(blocked); }
   game.events.emit('hit', { a, t, kind, dmg, blocked, counter });
   if (t.hp <= 0) knockout(game, t, a);
   else if (t.stun >= 100) knockdown(game, t, a);

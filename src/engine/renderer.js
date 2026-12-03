@@ -270,7 +270,7 @@ export class Renderer {
     };
     gl.disable(gl.CULL_FACE); // muchas piezas son planos de doble cara (carteles, toldos)
     for (const st of this.static) if (visible(st.mesh)) drawM(st.mesh);
-    for (const q of this.queue) if (visible(q.mesh, q.model)) drawM(q.mesh, q.model, q.tint, q.emissive, q.layer);
+    for (const q of this.queue) if (q.castShadow !== 'only' && visible(q.mesh, q.model)) drawM(q.mesh, q.model, q.tint, q.emissive, q.layer);
     // 4) brazos en primera persona (proyección propia para que no atraviesen paredes)
     if (this.vmQueue.length) {
       gl.clear(gl.DEPTH_BUFFER_BIT);

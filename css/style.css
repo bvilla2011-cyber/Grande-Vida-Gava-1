@@ -122,3 +122,7 @@ select, input { pointer-events: auto; } select { background: #222; color: #fff; 
 #ui [data-a]:focus, #ui input:focus, #ui select:focus { outline: 3px solid #ffcc33; outline-offset: 2px; }
 
 #soundtip { display: none; position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 60; background: rgba(0,0,0,.78); color: #ffcc33; padding: 10px 18px; border-radius: 22px; font: 600 15px system-ui, sans-serif; cursor: pointer; border: 1px solid #ffcc3355; }
+.bubble { transform-origin: 50% 100%; will-change: transform; pointer-events: none; transition: opacity .15s; }
+#crosshair.hit { animation: hitm .22s ease-out; } #crosshair.blk { animation: blkm .22s ease-out; }
+@keyframes hitm { 0% { transform: scale(3) rotate(45deg); background: #ff4a3a; box-shadow: 0 0 0 3px #ff4a3a66; } 100% { transform: scale(1); } }
+@keyframes blkm { 0% { transform: scale(2); background: #9ad; } 100% { transform: scale(1); } }

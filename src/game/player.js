@@ -3,7 +3,7 @@ import { Actor } from '../actors/actor.js';
 import { LOOKS } from '../actors/looks.js';
 import { attack } from './combat.js';
 import { SALEX_BARKS, barkId } from '../data/barks.js';
-import { clamp, damp, lerp, smooth, rand, distXZ } from '../engine/math.js';
+import { clamp, damp, lerp, smooth, rand, distXZ, dampAngle } from '../engine/math.js';
 
 export class Player extends Actor {
   constructor(game) {
@@ -28,6 +28,7 @@ export class Player extends Actor {
     const free = !this.controlsLocked && g.mode === 'playing';
     // mirar
     if (free) { const [lx, ly] = inp.look(); this.yaw += lx; this.pitch = clamp(this.pitch - ly, -1.45, 1.4); }
+    this.downBlend = damp(this.downBlend || 0, this.h.down ? 1 : 0, this.h.down ? 4 : 3, dt);
     if (this.h.down) { this.stop(dt); this.updateDown(dt); this.physics(dt); this.h.update(dt); return; }
     // moverse
     let [ax, az] = free ? inp.axis() : [0, 0];
@@ -48,7 +49,11 @@ export class Player extends Actor {
     if (free && this.canAct) {
       const strafe = inp.down('left') || inp.down('right') || inp.padStrafe(), low = this.crouching || inp.padUpper();
       const kindFor = (side) => low ? 'uppercut' : strafe ? 'hook' : side === 'L' ? 'jab' : 'cross';
-      for (const side of ['L', 'R']) if (inp.punch(side)) { const k = kindFor(side); if (attack(g, this, k, side)) { this.vmStart(k, side); this.combatT = 6; this.fovKick = 0.04; } }
+      const tryPunch = (k, side) => { if (attack(g, this, k, side)) { this.vmStart(k, side); this.combatT = 6; this.fovKick = 0.04; this.buffered = null; return true; } return false; };
+      for (const side of ['L', 'R']) if (inp.punch(side)) { const k = kindFor(side); if (!tryPunch(k, side) && this.attackCd < 0.25 && this.sta >= 4) this.buffered = { k, side, until: g.time + 0.3 }; }
+      if (this.buffered) { if (g.time > this.buffered.until) this.buffered = null; else tryPunch(this.buffered.k, this.buffered.side); }
+      // ayuda de puntería suave hacia el rival más cercano que tengas delante
+      if (fighting) { const tg = this.assistTarget(); if (tg) { const want = Math.atan2(tg.pos[0] - this.pos[0], -(tg.pos[2] - this.pos[2])); this.yaw = dampAngle(this.yaw, want, this.vm.act ? 7 : 1.8, dt); this.pitch = damp(this.pitch, clamp(this.pitch, -0.25, 0.2), 3, dt); } }
       if (inp.hit('push')) { if (attack(g, this, 'push', 'L')) { this.vmStart('push', 'L'); this.combatT = 6; } }
       for (const [k, side] of [['dodgeL', -1], ['dodgeR', 1]]) if (inp.hit(k) && this.dodgeCd <= 0) {
         const cost = 9 * (g.prog.has('feet') ? 0.7 : 1); if (this.sta < cost) { this.outOfBreath(); break; }
@@ -67,6 +72,16 @@ export class Player extends Actor {
     if (this.sta < 30 && Math.random() < dt * 0.8) g.audio.breath(1 - this.sta / 30);
     this.spontaneous(dt);
   }
+  assistTarget() {
+    const g = this.game, f = this.forward(); let best = null, bs = 1e9;
+    for (const t of g.actorsNear(this.pos, 3.4)) {
+      if (t === this || !t.alive || t.removed || t.h.down || t.state === 'ko') continue;
+      const hostile = t.kind === 'zombie' ? t.state !== 'dead' : (t.mode === 'fight' && t.target === this) || t.lastHitBy === this; if (!hostile) continue;
+      const dx = t.pos[0] - this.pos[0], dz = t.pos[2] - this.pos[2], d = Math.hypot(dx, dz), dot = (dx * f[0] + dz * f[1]) / (d || 1);
+      if (dot < 0.4) continue; const sc = d - dot * 1.5; if (sc < bs) { bs = sc; best = t; }
+    }
+    return best;
+  }
   updateDown(dt) {
     this.knockT += dt; this.blocking = false;
     if (this.state === 'alive' && this.knockT > 2.6 && !this.h.fall?.getUp) { this.h.getUp(); }
@@ -79,31 +94,32 @@ export class Player extends Actor {
   }
   outOfBreath() { this.game.ui.flash('Sin resistencia', 'bad'); this.spont('tired'); this.game.audio.breath(1.3); }
   camera() {
-    const fall = this.h.down; let eye;
-    if (fall) eye = this.h.headPos.slice(); else {
-      const b = Math.sin(this.bob * 2) * 0.035 * Math.min(1, this.h.speed / 3), bx = Math.cos(this.bob) * 0.02 * Math.min(1, this.h.speed / 3);
-      const r = [Math.cos(this.yaw), Math.sin(this.yaw)];
-      eye = [this.pos[0] + r[0] * bx, this.pos[1] + this.eyeHeight + b, this.pos[2] + r[1] * bx];
-    }
+    const k = smooth(Math.min(1, this.downBlend || 0));
+    const b = Math.sin(this.bob * 2) * 0.035 * Math.min(1, this.h.speed / 3), bx = Math.cos(this.bob) * 0.02 * Math.min(1, this.h.speed / 3);
+    const r = [Math.cos(this.yaw), Math.sin(this.yaw)];
+    let eye = [this.pos[0] + r[0] * bx, this.pos[1] + this.eyeHeight + b, this.pos[2] + r[1] * bx];
+    // al caer: transición suave desde los ojos hasta la cabeza del cuerpo en el suelo
+    if (k > 0.001) { const hp = this.h.headPos; eye = [lerp(eye[0], hp[0], k), lerp(eye[1], Math.max(hp[1] + 0.06, this.pos[1] + 0.18), k), lerp(eye[2], hp[2], k)]; }
     const sh = this.shake * this.shake * 0.08, t = this.game.time;
-    return { pos: eye, yaw: this.yaw + Math.sin(t * 37) * sh, pitch: (fall ? 0.5 : this.pitch) + Math.sin(t * 41) * sh, roll: this.camRoll, fov: 1.2 + this.fovKick + (this.sprinting ? 0.06 : 0) };
+    return { pos: eye, yaw: this.yaw + Math.sin(t * 37) * sh, pitch: lerp(this.pitch, 0.55, k) + Math.sin(t * 41) * sh, roll: this.camRoll + k * 0.35, fov: 1.2 + this.fovKick + (this.sprinting ? 0.06 : 0) };
   }
   // ---------- brazos en primera persona ----------
   vmStart(kind, side) {
     const sp = this.stats.speed * (this.sta > 10 ? 1 : 0.75);
     const W = { jab: 0.06, cross: 0.09, hook: 0.1, uppercut: 0.12, push: 0.12 }[kind] / sp, S = { jab: 0.08, cross: 0.1, hook: 0.12, uppercut: 0.12, push: 0.1 }[kind] / sp;
     const R = { jab: 0.16, cross: 0.2, hook: 0.24, uppercut: 0.26, push: 0.28 }[kind] / sp;
-    this.vm.act = { kind, side, t: 0, W, S, H: 0.05 / sp, R };
+    this.vm.act = { kind, side, t: 0, W, S, H: 0.05 / sp, R, onHit: this.pendingHit, fired: false }; this.pendingHit = null;
   }
   vmUpdate(dt, fighting) {
     const vm = this.vm; vm.guardW = damp(vm.guardW, fighting ? 1 : 0, 8, dt);
     const g = vm.guardW, blk = this.blocking ? 1 : 0, t = this.game.time, sway = Math.sin(t * 2) * 0.008;
-    const relaxed = { L: [-0.26, -0.66, 0.32], R: [0.26, -0.68, 0.32] }, guard = { L: [-0.17 + blk * 0.07, -0.21 + blk * 0.09, 0.46 - blk * 0.1], R: [0.2 - blk * 0.07, -0.24 + blk * 0.09, 0.43 - blk * 0.1] };
+    const relaxed = { L: [-0.26, -0.66, 0.32], R: [0.26, -0.68, 0.32] }, guard = { L: [-0.165 + blk * 0.07, -0.175 + blk * 0.08, 0.44 - blk * 0.1], R: [0.19 - blk * 0.07, -0.2 + blk * 0.08, 0.41 - blk * 0.1] };
     const walk = Math.sin(this.bob) * 0.02 * Math.min(1, this.h.speed / 2);
     for (const s of ['L', 'R']) { const sg = s === 'L' ? 1 : -1; for (let i = 0; i < 3; i++) vm[s][i] = lerp(relaxed[s][i], guard[s][i], g); vm[s][1] += sway * sg + walk * sg; vm[s][0] += Math.cos(t * 5.5) * 0.006 * g; }
     const a = vm.act;
     if (a) {
       a.t += dt; const { W, S, H, R } = a; let k;
+      if (!a.fired && a.t >= W + S * 0.7) { a.fired = true; a.onHit && a.onHit(); }
       if (a.t < W) k = -0.3 * smooth(a.t / W); else if (a.t < W + S) k = -0.3 + 1.3 * (1 - (1 - (a.t - W) / S) ** 3); else if (a.t < W + S + H) k = 1; else k = 1 - smooth(Math.min(1, (a.t - W - S - H) / R));
       const s = a.side, sg = s === 'L' ? -1 : 1, P = vm[s], kp = Math.max(0, k);
       if (a.kind === 'jab' || a.kind === 'cross') { P[0] = lerp(P[0], sg * 0.04, kp); P[1] = lerp(P[1], -0.08, kp); P[2] = lerp(P[2], 0.82, kp) + Math.min(0, k) * 0.2; }
@@ -116,25 +132,38 @@ export class Player extends Actor {
     if (this.dodge > 0) for (const s of ['L', 'R']) vm[s][1] -= 0.04;
   }
   drawViewmodel(r, U) {
-    if (this.h.down || this.game.cinematic) return;
+    if (this.h.down || this.game.cinematic || (this.downBlend || 0) > 0.25) return;
     const c = this.camera(), cy = Math.cos(c.yaw), sy = Math.sin(c.yaw), cp = Math.cos(c.pitch), sp = Math.sin(c.pitch);
     const F = [sy * cp, sp, -cy * cp], R = [cy, 0, sy], Up = [R[1] * F[2] - R[2] * F[1], R[2] * F[0] - R[0] * F[2], R[0] * F[1] - R[1] * F[0]];
     const W = (v) => [c.pos[0] + R[0] * v[0] + Up[0] * v[1] + F[0] * v[2], c.pos[1] + R[1] * v[0] + Up[1] * v[1] + F[1] * v[2], c.pos[2] + R[2] * v[0] + Up[2] * v[1] + F[2] * v[2]];
-    const L = this.look;
+    const L = this.look, TL = L.topLayer ?? -1, sleeveC = TL >= 100 ? (L.clothTint || [1, 1, 1]) : L.shirt;
+    const wrap = L.hands === 'wrap', glove = L.hands === 'glove', handC = glove ? (L.gloveColor || [0.1, 0.1, 0.12]) : L.skin, wrapC = [0.92, 0.9, 0.85];
+    const knC = glove ? handC : L.skin.map((v) => v * 0.93);
     for (const s of ['L', 'R']) {
-      const sg = s === 'L' ? -1 : 1, hand = this.vm[s];
-      const elbow = [hand[0] + sg * 0.1, hand[1] - 0.2, hand[2] - 0.3], shoulder = [sg * 0.3, -0.5, -0.12];
-      const hw = W(hand), ew = W(elbow), sw = W(shoulder);
-      const TL = L.topLayer ?? -1, sc = TL >= 100 ? (L.clothTint || [1, 1, 1]) : L.shirt;
-      const handC = L.hands === 'wrap' ? [0.93, 0.91, 0.86] : L.hands === 'glove' ? (L.gloveColor || [0.1, 0.1, 0.12]) : L.skin;
-      r.drawViewmodel(U.sphere, seg(sw, ew, 0.066), sc, TL);
-      r.drawViewmodel(U.sphere, seg(ew, lerp3(ew, hw, 0.62), 0.054), sc, TL);
-      r.drawViewmodel(U.sphere, seg(lerp3(ew, hw, 0.5), lerp3(ew, hw, 0.97), 0.04), L.hands === 'wrap' ? handC : L.skin);
-      // puño: palma + dedos cerrados + nudillos + pulgar
-      r.drawViewmodel(U.box, seg(lerp3(ew, hw, 0.9), add3(hw, F, 0.045), 0.042), handC);
-      r.drawViewmodel(U.box, seg(add3(hw, F, 0.03), add3(hw, F, 0.075), 0.038), handC);
-      r.drawViewmodel(U.sphere, seg(add3(hw, F, 0.06), add3(hw, F, 0.085), 0.034), handC);
-      r.drawViewmodel(U.box, seg(add3(add3(hw, R, -sg * 0.03), F, 0.01), add3(add3(hw, R, -sg * 0.025), F, 0.06), 0.014), L.hands === 'wrap' ? handC : L.skin);
+      const sg = s === 'L' ? -1 : 1, hand = this.vm[s], a = this.vm.act, punching = a && (a.side === s || a.kind === 'push');
+      // extensión del golpe (0 = guardia, 1 = brazo estirado)
+      const ext = Math.max(0, Math.min(1, (hand[2] - 0.44) / 0.36));
+      const elbow = [hand[0] + sg * lerp(0.075, 0.03, ext), hand[1] - lerp(0.22, 0.1, ext), hand[2] - lerp(0.16, 0.4, ext)];
+      const hw = W(hand), ew = W(elbow);
+      // base del puño: f = hacia donde apuntan los nudillos (arriba-delante en guardia, delante al golpear)
+      let f = [F[0] + Up[0] * 0.55 * (1 - ext), F[1] + Up[1] * 0.55 * (1 - ext), F[2] + Up[2] * 0.55 * (1 - ext)]; const fl = Math.hypot(...f); f = f.map((v) => v / fl);
+      let x = cross(Up, f); const xl = Math.hypot(...x) || 1; x = x.map((v) => v / xl); const u = cross(f, x);
+      const P = (ox, oy, oz) => [hw[0] + x[0] * ox + u[0] * oy + f[0] * oz, hw[1] + x[1] * ox + u[1] * oy + f[1] * oz, hw[2] + x[2] * ox + u[2] * oy + f[2] * oz];
+      const box = (cx, cy2, cz, sx, sy2, sz, col, mesh = U.box) => { const C = P(cx, cy2, cz); r.drawViewmodel(mesh, new Float32Array([x[0] * sx, x[1] * sx, x[2] * sx, 0, u[0] * sy2, u[1] * sy2, u[2] * sy2, 0, f[0] * sz, f[1] * sz, f[2] * sz, 0, C[0], C[1], C[2], 1]), col); };
+      const inner = -sg, longSleeve = L.sleeves !== 'short' && L.sleeves !== 'none';
+      const body = wrap ? [0.86, 0.84, 0.79] : handC, skin = glove ? handC : L.skin;
+      // antebrazo: piel junto a la muñeca, manga hacia el codo
+      const wristW = P(0, -0.004, -0.07);
+      r.drawViewmodel(U.sphere, seg(wristW, lerp3(wristW, ew, 0.6), 0.036), wrap || glove ? body : skin);
+      r.drawViewmodel(U.sphere, seg(lerp3(wristW, ew, longSleeve ? 0.35 : 0.5), lerp3(wristW, ew, 1.15), longSleeve ? 0.052 : 0.042), longSleeve ? sleeveC : skin, longSleeve ? TL : -1);
+      // mano cerrada
+      box(0, 0.0, 0.0, 0.041, 0.022, 0.044, body, U.sphere);                // dorso (vendado)
+      box(0, 0.0, -0.005, 0.039, 0.02, 0.036, body);
+      box(0, -0.016, 0.034, 0.039, 0.024, 0.02, skin, U.sphere);            // dedos cerrados
+      for (let i = 0; i < 4; i++) box((i - 1.5) * 0.02, 0.008, 0.043 - Math.abs(i - 1.5) * 0.003, 0.0115, 0.012, 0.011, body, U.sphere); // nudillos
+      box(inner * 0.034, -0.02, 0.012, 0.012, 0.012, 0.027, skin, U.sphere); // pulgar
+      if (wrap || glove) box(0, -0.002, -0.058, 0.033, 0.025, 0.028, body, U.sphere); // muñeca vendada
+      if (punching && a.kind !== 'push') { /* nada extra: el movimiento lo da vmUpdate */ }
     }
   }
   // ---------- comentarios espontáneos de Salex ----------
@@ -156,6 +185,7 @@ export class Player extends Actor {
 }
 
 const lerp3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const add3 = (a, d, s) => [a[0] + d[0] * s, a[1] + d[1] * s, a[2] + d[2] * s];
 // elipsoide que une dos puntos (para brazos en primera persona)
 function seg(a, b, rad) {

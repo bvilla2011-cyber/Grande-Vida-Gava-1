@@ -136,7 +136,7 @@ export class NPC extends Actor {
     if (!this.isNamed && this.hp < this.maxHp * 0.25 && this.personality !== 'brave') { this.bark('flee', true); this.setMode('flee', { threat: t }); return; }
     if (!this.isNamed && distXZ(this.pos, t.pos) > 25) { this.setMode('routine'); return; }
     this.h.stance = 'guard'; this.fightT = (this.fightT || 0) + dt;
-    const d = distXZ(this.pos, t.pos) - t.radius, ideal = this.kind === 'human' ? 0.85 : 0.8;
+    const d = distXZ(this.pos, t.pos) - t.radius, ideal = t.isPlayer ? 1.0 : this.kind === 'human' ? 0.85 : 0.8;
     this.faceTo(t.pos, dt, 9 + F.skill * 6);
     // reacción defensiva a ataques del rival
     const incoming = t.h.action && t.h.action.type === 'punch' && t.h.action.t < (t.h.action.hitTime || 0.15) && d < 1.6;
@@ -155,12 +155,12 @@ export class NPC extends Actor {
     const tired = this.sta < 25;
     let want = tired ? ideal + 1.2 : ideal;
     let mv = [0, 0];
-    if (d > want + 0.3) mv = [f[0], f[1]]; else if (d < want - 0.25) mv = [-f[0], -f[1]];
+    if (d > want + 0.12) mv = [f[0], f[1]]; else if (d < want - 0.2) mv = [-f[0], -f[1]];
     mv[0] += right[0] * this.strafeDir * 0.6; mv[1] += right[1] * this.strafeDir * 0.6;
     if (d > 6) { if (!this.path || this.repath <= 0) { this.goTo(t.pos, 3.6); this.repath = 1; } this.repath -= dt; this.followPath(dt); }
-    else this.steer(mv[0], mv[1], d > want + 0.3 ? 2.6 : 1.3, dt, 8);
+    else this.steer(mv[0], mv[1], d > want + 0.12 ? 2.6 : 1.3, dt, 8);
     // ataque
-    if (d < 1.35 && this.attackCd <= 0 && !this.blocking && !this.h.busy && !tired && this.fightT > 0.6) {
+    if (d < 1.12 * (this.stats.reach / 1.25) && this.attackCd <= 0 && !this.blocking && !this.h.busy && !tired && this.fightT > 0.6) {
       if (Math.random() < F.aggression * dt * 2.2) {
         const r = Math.random(), skill = F.skill;
         const seq = r < 0.4 ? ['jab', 'L'] : r < 0.65 ? ['cross', 'R'] : r < 0.85 ? ['hook', Math.random() < 0.5 ? 'L' : 'R'] : r < 0.95 && skill > 0.5 ? ['uppercut', 'R'] : ['push', 'L'];

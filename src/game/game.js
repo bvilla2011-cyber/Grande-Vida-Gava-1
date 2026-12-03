@@ -56,7 +56,7 @@ export class Game {
     if (this.era === era && !force) return;
     const r = this.renderer, gl = r.gl, keep = this.era === '2026' && era === '2026b' && this.mode !== 'menu';
     for (const m of this.world.meshes) gl.deleteVertexArray(m.vao);
-    r.static = []; this.era = era; this.world = new World(r, era); this.world.build();
+    this.ui?.clearBubbles(); r.static = []; this.era = era; this.world = new World(r, era); this.world.build();
     const oldActive = this.population.active;
     if (!keep) { for (const a of [...this.npcs, ...this.zombies]) if (!a.isNamed) a.remove(); this.npcs = this.npcs.filter((n) => !n.removed); this.zombies = []; this.dogs = []; this.trains = []; this.traffic.clear(); this.fx.reset(); this.effects.forEach((e) => e.stop && e.stop()); this.effects = []; }
     this.population = new Population(this); this.traffic.panic = era === '2026b'; this.traffic.enabled = era === '2026';
@@ -226,7 +226,7 @@ export class Game {
     if (a === 'resume') return this.resume();
     if (a === 'missions') return this.ui.missions();
     if (a === 'map') return this.ui.map();
-    if (a === 'quitMenu') { this.mode = 'menu'; this.missions.abort(); this.audio.ctx?.resume(); this.audio.music(null); this.hasSave = !!(await this.saves.latest()); return this.ui.mainMenu(this.hasSave); }
+    if (a === 'quitMenu') { this.ui.clearBubbles(); this.mode = 'menu'; this.missions.abort(); this.audio.ctx?.resume(); this.audio.music(null); this.hasSave = !!(await this.saves.latest()); return this.ui.mainMenu(this.hasSave); }
     if (a === 'quit') { this.ui.openOverlay('<div class="credits"><h2>Hasta la próxima, campeón.</h2><p>Puedes cerrar esta pestaña cuando quieras.</p><button class="btn" data-a="back">Volver al menú</button></div>', { onAction: () => this.ui.mainMenu(this.hasSave) }); }
   }
   async slotAction(mode, slot, meta) {
@@ -303,7 +303,7 @@ export class Game {
     const real = Math.min(0.05, (t - this.last) / 1000); this.last = t; this.fps = this.fps * 0.95 + (1 / Math.max(real, 1e-3)) * 0.05;
     if (this.settings.showFps) document.getElementById('fps').textContent = `${this.fps.toFixed(0)} FPS · ${this.renderer.stats.draws} draws`;
     this.input.poll();
-    try { this.update(real); this.render(real); } catch (e) { console.error(e); }
+    try { this.update(real); this.render(real); this.ui.updateBubbles(); } catch (e) { console.error(e); }
     this.input.endFrame(); requestAnimationFrame((tt) => this.frame(tt));
   }
   handleKeys() {
@@ -371,7 +371,7 @@ export class Game {
     const r = this.renderer, cam = this.cameraNow(real), env = this.time_.env; this.lastCam = cam;
     this.audio.listener.pos = cam.pos; this.audio.listener.yaw = cam.yaw;
     const third = this.mode === 'menu' || !!this.cinematic;
-    const p = this.player; p.h.hideHead = !third; p.h.hideArms = !third;
+    const p = this.player; p.h.hideHead = !third; p.h.hideArms = !third; p.h.hideTorso = !third && !p.h.down; p.h.shadowOnly = !third && (p.downBlend || 0) < 0.5;
     p.h.draw(r, this.U);
     for (const a of [...this.npcs, ...this.zombies]) { if (a.removed) continue; const d = distXZ(a.pos, cam.pos); if (d > 90) continue; a.h.draw(r, this.U, d < 14 ? 0 : d < 40 ? 1 : 2); }
     if (this.props.box) this.drawBox(r);

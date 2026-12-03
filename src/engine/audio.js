@@ -47,7 +47,7 @@ export class AudioEngine {
     // ruido blanco reutilizable
     const len = c.sampleRate * 2; this.noise = c.createBuffer(1, len, c.sampleRate);
     const d = this.noise.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
-    try { const r = await fetch('assets/audio/voices/manifest.json'); if (r.ok) { const j = await r.json(); (j.files || []).forEach((f) => this.manifest.add(f)); } } catch (e) { /* sin manifiesto */ }
+    try { const r = await fetch('assets/audio/voices/manifest.json'); if (r.ok) { const j = await r.json(); (j.files || []).forEach((f) => this.manifest.add(f)); this.voiceDur = j.durations || {}; } } catch (e) { /* sin manifiesto */ }
   }
   applyVolumes() {
     if (!this.ctx) return; const v = this.volumes;
@@ -71,13 +71,13 @@ export class AudioEngine {
   speak(speaker, text, opts = {}) {
     if (!this.ctx) return { duration: text.length / 14, stop() {} };
     const file = opts.lineId && `${opts.folder || speaker}/${opts.lineId}.mp3`;
-    if (file && this.manifest.has(file)) return this.playFile('assets/audio/voices/' + file, opts.pos);
+    if (file && this.manifest.has(file)) return this.playFile('assets/audio/voices/' + file, opts.pos, this.voiceDur?.[file], opts.volume);
     const prof = opts.profile || VOICE_PROFILES[speaker] || civilianProfile(hashStr(speaker), false);
     return this.murmur(prof, text, opts.pos, opts.volume ?? 1);
   }
-  playFile(url, pos) {
-    const a = new Audio(url); const src = this.ctx.createMediaElementSource(a); src.connect(this.spatial(pos, 'voice', 25)); a.play().catch(() => {});
-    return { duration: 3, el: a, stop() { a.pause(); } };
+  playFile(url, pos, dur, volume = 1) {
+    const a = new Audio(url); a.volume = Math.min(1, volume); const src = this.ctx.createMediaElementSource(a); src.connect(this.spatial(pos, 'voice', 25)); a.play().catch(() => {});
+    return { duration: dur || 3, el: a, stop() { a.pause(); } };
   }
   murmur(prof, text, pos, volume = 1) {
     const c = this.ctx, t0 = c.currentTime + 0.03, out = this.spatial(pos, 'voice', 22);

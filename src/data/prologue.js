@@ -151,9 +151,16 @@ export const PROLOGUE = {
       g.player.h.phoneOut = true; await D.callOut('Mamá', 4.5); g.player.h.phoneOut = false;
       await D.lines(P0.callMom, { lock: false, look: false });
       // el primer infectado: un hombre inmóvil en mitad de la calle
-      const spot = (() => { const cands = [[3, 0.12, -44], [-8, 0.12, -96], [40, 0.12, -40]]; const P = g.player.pos; return cands.sort((a, b) => distXZ(a, P) - distXZ(b, P)).find((c) => distXZ(c, P) > 25 && distXZ(c, POI.casaDoor) < distXZ(P, POI.casaDoor) + 10) || cands[1]; })();
+      const inCasa = () => g.world.interiorAt(g.player.pos[0], g.player.pos[2])?.id === 'casa';
+      const nearHome = () => inCasa() || distXZ(g.player.pos, POI.casaDoor) < 4;
+      const cands = [[3, 0.12, -44], [-8, 0.12, -96], [40, 0.12, -40], [-4, 0.12, -70]];
+      // el infectado aparece cuando el jugador pasa cerca de uno de los puntos, o al llegar a la calle de casa
+      await D.until(() => nearHome() || distXZ(g.player.pos, POI.casaDoor) < 24 || cands.some((c) => distXZ(g.player.pos, c) < 22));
+      if (nearHome()) { // llegó a casa sin cruzarse con nada: seguimos con la historia
+        g.flags.infectedLoose = true; return;
+      }
+      const P0p = g.player.pos, spot = [...(cands.filter((c) => distXZ(c, P0p) > 10).sort((a, b) => distXZ(a, P0p) - distXZ(b, P0p))[0] || cands[1])];
       const z = new Zombie(g, 'errante', [...spot], 777); z.mode = 'still'; z.h.stance = 'relaxed'; z.look.clothTint = [0.95, 0.95, 0.95]; g.addActor(z); z.persistent = true;
-      await D.until(() => distXZ(g.player.pos, spot) < 26 || distXZ(g.player.pos, POI.casaDoor) < 18);
       const woman = spawnExtra(g, civilianLook(5151, { era: '2026', role: 'trabajador' }), [spot[0] + 9, 0, spot[2] + 5], { id: 'mujer', voice: 'mujer', personality: 'coward' });
       woman.voiceProfile = undefined; woman.scripted = true; woman.goTo([spot[0] + 0.9, 0, spot[2] + 0.5], 1.4); woman.h.lookAt = z.h.headPos;
       let wt = 0; await D.until(() => (wt += 1 / 30) > 9 || distXZ(woman.pos, spot) < 1.4 || woman.path === null || woman.pathI >= (woman.path?.length || 0));
@@ -162,13 +169,14 @@ export const PROLOGUE = {
       await D.wait(1.6);
       z.mode = 'chase'; z.target = woman; z.h.stance = 'zombie'; g.audio.groan(z.pos, 'corredor');
       let ct = 0; await D.until(() => (ct += 1 / 30) > 5 || woman.h.down || woman.hp < woman.maxHp * 0.7 || distXZ(z.pos, woman.pos) < 0.9);
-      z.h.punch({ side: 'R', kind: 'hook', speed: 0.8 }); g.audio.groan(z.pos, 'corredor');
+      z.h.play('bite', {}); g.audio.groan(z.pos, 'corredor');
       woman.hp = 0; woman.state = 'ko'; woman.h.startFall(true, 1); woman.isNamed = true;
       for (const n of g.npcs) if (n !== woman && distXZ(n.pos, z.pos) < 30) { n.setMode('panic'); n.panicT = 0; }
       g.panicFrom = [...z.pos]; g.flags.infectedLoose = true;
       await D.lines(P0.infected.slice(1), { lock: false, look: false });
       z.target = null; z.hunt = null;
-      await D.objective('Vuelve a casa', POI.casaDoor, 2.2);
+      g.ui.objective('Vuelve a casa'); g.marker = { target: POI.casaDoor, label: 'Casa' };
+      await D.until(nearHome); g.marker = null;
     },
     // ---------- ESCENA 6 · Demasiado tarde ----------
     async (D, g) => {
@@ -177,7 +185,8 @@ export const PROLOGUE = {
       g.props.breakfast = prop((r, U) => { const t = A.table; boxAt(r, U, [t[0] + 0.2, t[1] + 0.8, t[2] - 0.2], [0.09, 0.1, 0.09], [0.9, 0.9, 0.88]); boxAt(r, U, [t[0] - 0.2, t[1] + 0.77, t[2] + 0.15], [0.25, 0.02, 0.25], [0.95, 0.95, 0.95]); boxAt(r, U, [t[0] - 0.2, t[1] + 0.79, t[2] + 0.15], [0.14, 0.03, 0.08], [0.8, 0.55, 0.3]); boxAt(r, U, [t[0] + 0.3, t[1] + 0.84, t[2] + 0.25], [0.08, 0.2, 0.08], [1, 0.6, 0.1]); });
       const notePos = [A.table[0] + 0.1, A.table[1] + 0.78, A.table[2] - 0.05];
       g.props.note = prop((r, U) => boxAt(r, U, notePos, [0.2, 0.004, 0.14], [0.98, 0.97, 0.9], 0.2, 0.3));
-      await D.until(() => !!g.world.interiorAt(g.player.pos[0], g.player.pos[2]));
+      g.ui.objective('Entra en casa'); g.marker = { target: POI.casaDoor, label: 'Casa' };
+      await D.until(() => g.world.interiorAt(g.player.pos[0], g.player.pos[2])?.id === 'casa' || distXZ(g.player.pos, POI.casaDoor) < 2.5); g.marker = null;
       g.audio.music(null); await D.wait(0.6);
       await D.lines(P0.home.slice(0, 1), { lock: false, look: false }); await D.wait(3);
       await D.lines(P0.home.slice(1), { lock: false, look: false });

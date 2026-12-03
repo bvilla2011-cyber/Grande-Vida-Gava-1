@@ -118,9 +118,9 @@ export const PROLOGUE = {
       g.traffic.panic = true;
       await D.until(() => plane.t > T[2]);
       const sp = lookers.filter((n) => !n.removed).sort((a, b) => distXZ(a.pos, P) - distXZ(b.pos, P));
-      if (sp[0]) { sp[0].say(P0.sky[0].text, { lineId: P0.sky[0].id, force: true }); g.ui.subtitle('Vecino', P0.sky[0].text, 3, 'vecino'); }
+      if (sp[0]) { sp[0].say(P0.sky[0].text, { lineId: P0.sky[0].id, folder: 'vecino', force: true }); g.ui.subtitle('Vecino', P0.sky[0].text, 3, 'vecino'); }
       await D.wait(2.4);
-      if (sp[1]) { sp[1].say(P0.sky[1].text, { lineId: P0.sky[1].id, force: true }); g.ui.subtitle('Vecina', P0.sky[1].text, 3, 'vecina'); }
+      if (sp[1]) { sp[1].say(P0.sky[1].text, { lineId: P0.sky[1].id, folder: 'vecina', force: true }); g.ui.subtitle('Vecina', P0.sky[1].text, 3, 'vecina'); }
       g.lookAssist = plane;
       // impacto: el sonido llega con retraso según la distancia
       const imp = await D.until(() => plane.hit && plane.hitAt);

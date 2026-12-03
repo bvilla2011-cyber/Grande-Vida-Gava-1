@@ -71,13 +71,15 @@ export class AudioEngine {
   speak(speaker, text, opts = {}) {
     if (!this.ctx) return { duration: text.length / 14, stop() {} };
     const file = opts.lineId && `${opts.folder || speaker}/${opts.lineId}.mp3`;
-    if (file && this.manifest.has(file)) return this.playFile('assets/audio/voices/' + file, opts.pos, this.voiceDur?.[file], opts.volume);
+    if (file && this.manifest.has(file)) return this.playFile('assets/audio/voices/' + file, opts.pos, this.voiceDur?.[file], opts.volume ?? 1);
     const prof = opts.profile || VOICE_PROFILES[speaker] || civilianProfile(hashStr(speaker), false);
     return this.murmur(prof, text, opts.pos, opts.volume ?? 1);
   }
-  playFile(url, pos, dur, volume = 1) {
-    const a = new Audio(url); a.volume = Math.min(1, volume); const src = this.ctx.createMediaElementSource(a); src.connect(this.spatial(pos, 'voice', 25)); a.play().catch(() => {});
-    return { duration: dur || 3, el: a, stop() { a.pause(); } };
+  // duración real del archivo (manifest.json → durations) para que subtítulos y diálogos esperen lo justo
+  playFile(url, pos, duration = 3, volume = 1) {
+    const a = new Audio(url); const src = this.ctx.createMediaElementSource(a); const g = this.ctx.createGain(); g.gain.value = volume;
+    src.connect(g); g.connect(this.spatial(pos, 'voice', 25)); a.play().catch(() => {});
+    return { duration, el: a, stop() { a.pause(); } };
   }
   murmur(prof, text, pos, volume = 1) {
     const c = this.ctx, t0 = c.currentTime + 0.03, out = this.spatial(pos, 'voice', 22);

@@ -19,7 +19,7 @@ const EMO_CIV = { panicLines: 'pánico', morning: 'cotidiano, tranquilo', phoneN
 for (const [g, arr] of Object.entries(CIVILIAN_BARKS)) arr.forEach((t, i) => rows.push({ who: 'civilians', id: barkId(g, i), text: t, emo: EMO_CIV[g], ctx: `Vecinos · ${g}` }));
 
 const byWho = {}; for (const r of rows) (byWho[r.who] ||= []).push(r);
-let md = `# Guion de voces — BOXING: Las calles de Gavà\n\nGenerado automáticamente con \`node tools/gen-voices.mjs\`. ${rows.length} frases.\n\n` +
+let md = `# Guion de voces — GVG 1: Grande Vida Gavà\n\nGenerado automáticamente con \`node tools/gen-voices.mjs\`. ${rows.length} frases.\n\n` +
 `Mientras no exista el archivo, el juego reproduce un **murmullo sintetizado distinto para cada personaje** (tono, ritmo, timbre y formantes propios; cada vecino tiene el suyo).\n\n` +
 `## Cómo añadir una voz\n\n1. Graba o genera el audio (MP3, mono, 44,1 kHz, sin silencios largos al principio).\n2. Guárdalo con el **nombre exacto** de la tabla en \`assets/audio/voices/<personaje>/\`.\n3. Añade la ruta relativa a \`assets/audio/voices/manifest.json\`, por ejemplo:\n\n\`\`\`json\n{ "files": ["salex/m1_call_01.mp3", "gratrock/m1_call_02.mp3"] }\n\`\`\`\n\nEl juego solo intenta cargar los archivos que aparecen en el manifiesto, así no hay errores 404 en consola.\n\n` +
 `Las frases de vecinos (\`civilians/\`) se comparten entre todos los civiles; si quieres variedad, más adelante se pueden duplicar por voz (hombre/mujer/mayor).\n\n`;

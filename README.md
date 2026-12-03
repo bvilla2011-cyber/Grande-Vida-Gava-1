@@ -1,4 +1,4 @@
-# BOXING — Las calles de Gavà
+# GVG 1 — Grande Vida Gavà
 
 > «En Gavà ya no manda la ley. Manda el que queda de pie».
 
@@ -79,7 +79,7 @@ Se juega al empezar una partida nueva (12–18 min). Alex tiene 15 años:
 5. **Demasiado tarde**: la casa vacía, la nota de mamá y la foto familiar.
 6. **La evacuación**: el convoy sale de la estación sin él; la última llamada de mamá se corta.
 7. **Gratrock**: «Vente conmigo». Plano de la columna de humo sobre Gavà, fundido a negro y el diálogo final.
-8. **2032**: título BOXING, montaje de los mismos lugares seis años después, «GAVÀ, 2032 · SEIS AÑOS DESPUÉS» y enlaza con la Misión 1.
+8. **2032**: título GVG 1, montaje de los mismos lugares seis años después, «GAVÀ, 2032 · SEIS AÑOS DESPUÉS» y enlaza con la Misión 1.
 
 Cada escena es un punto de control con autoguardado. **Repetir prólogo** (menú principal) lo juega en una ranura aparte (`prologo`): no toca las partidas de la campaña y, al terminar, vuelve al menú.
 

@@ -1,4 +1,4 @@
-/* BOXING — Las calles de Gavà · interfaz (sobria tipo GTA IV, botones redondeados tipo Wii Party) */
+/* GVG 1 — Grande Vida Gavà · interfaz (sobria tipo GTA IV, botones redondeados tipo Wii Party) */
 :root { --acc: #ffb300; --acc2: #ff5a3c; --ink: #f2efe8; --panel: rgba(12, 13, 15, 0.82); --font: "Arial Narrow", "Helvetica Neue", Arial, sans-serif; --title: Impact, "Arial Black", "Helvetica Neue", sans-serif; }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: #000; overflow: hidden; color: var(--ink); font-family: var(--font); user-select: none; }

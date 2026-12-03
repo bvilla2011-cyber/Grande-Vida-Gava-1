@@ -143,7 +143,7 @@ export class UI {
   mainMenu(hasSave) {
     this.show(false);
     this.openOverlay(`<div class="menu">
-      <div class="logo"><div class="l1">BOXING</div><div class="l2">LAS CALLES DE GAVÀ</div></div>
+      <div class="logo"><div class="l1">GVG 1</div><div class="l2">GRANDE VIDA GAVÀ</div></div>
       <div class="items">
         ${hasSave ? '<button class="mi" data-a="continue">Continuar</button>' : ''}
         <button class="mi" data-a="new">Nueva partida</button>${hasSave ? '<button class="mi" data-a="prologue">Repetir prólogo</button>' : ''}<button class="mi" data-a="load">Cargar partida</button>
@@ -157,7 +157,7 @@ export class UI {
       { cls: 'pause', onAction: (a) => this.g.menuAction(a) });
   }
   credits() {
-    this.openOverlay(`<div class="credits"><h1>BOXING</h1><h3>Las calles de Gavà</h3><p class="by">by @bvilla</p>
+    this.openOverlay(`<div class="credits"><h1>GVG 1</h1><h3>Grande Vida Gavà</h3><p class="by">by @bvilla</p>
       <p>Una reinterpretación ficticia de Gavà (Baix Llobregat). Todos los personajes, negocios y hechos son ficción.</p>
       <p>Motor 3D, iluminación, mapa, animación procedural, audio sintetizado y voces murmuradas hechos a mano para este proyecto, sin recursos externos.</p>
       <button class="btn" data-a="back">Volver</button></div>`, { onAction: () => this.g.backFromSub() });

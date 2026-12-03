@@ -1,4 +1,4 @@
-# Guion de voces — BOXING: Las calles de Gavà
+# Guion de voces — GVG 1: Grande Vida Gavà
 
 Generado automáticamente con `node tools/gen-voices.mjs`. 203 frases.
 

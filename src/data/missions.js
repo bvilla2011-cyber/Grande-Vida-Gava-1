@@ -19,7 +19,7 @@ export const MISSIONS = {
       async (D, g) => {
         D.lock(true); g.time_.hour = 9.05; g.teleport(POI.casaSofa, Math.PI / 2); g.player.pitch = 0.9; g.player.h.stance = 'sit';
         g.ui.fade('black', 0); g.ui.skipHint(true); g.audio.music('theme');
-        await D.waitReal(1.5); await D.blackText('BOXING', 'LAS CALLES DE GAVÀ', 5);
+        await D.waitReal(1.5); await D.blackText('GVG 1', 'GRANDE VIDA GAVÀ', 5);
         const shots = [
           [{ pos: [66, 2.2, -45], look: [92, 4, -22] }, { pos: [72, 2.6, -43], look: [95, 3, -18] }], // la calle del instituto, cubierta de vegetación
           [{ pos: [2, 1.8, -40], look: [11, 1.6, -28] }, { pos: [4, 2.0, -37], look: [11, 1.4, -27] }], // el autobús abandonado

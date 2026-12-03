@@ -1,0 +1,12 @@
+{
+  "name": "boxing-las-calles-de-gava",
+  "version": "0.1.0",
+  "description": "RPG de boxeo en primera persona en una Gavà postapocalíptica. Sin dependencias.",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "npx --yes http-server -c-1 -p 8080 .",
+    "voces": "node tools/gen-voices.mjs"
+  },
+  "author": "@bvilla"
+}

@@ -19,8 +19,9 @@ export const ITEMS = {
   barrita: { name: 'Barrita energética', price: 3, sta: 20, hp: 20, desc: 'De las de antes del colapso.' },
   bocadillo: { name: 'Bocadillo de fuet', price: 4, sta: 10, hp: 40, desc: 'El mejor invento de la humanidad.' },
   vendas: { name: 'Vendas y yodo', price: 6, sta: 0, hp: 65, desc: 'Para cuando la cosa se pone fea.' },
-  foto: { name: 'Fotografía familiar', price: 0, key: true, desc: 'Tu madre, tu padre y tú, con 16 años, en la Rambla.' },
-  documentos: { name: 'Listado de evacuados 2031', price: 0, key: true, desc: 'Nombres, matrículas y un sello: «Comboi 3 — Gavà».' },
+  foto: { name: 'Fotografía familiar', price: 0, key: true, desc: 'Tu madre, tu padre y tú, con 14 años, en la Rambla.' },
+  nota: { name: 'Nota de mamá', price: 0, key: true, desc: 'Alex, nos están evacuando hacia la estación. Ven en cuanto puedas. Te estamos esperando. Te queremos.' },
+  documentos: { name: 'Listado de evacuados 2026', price: 0, key: true, desc: 'Nombres, matrículas y un sello: «Comboi 3 — Gavà».' },
 };
 export const OUTFITS = [
   { id: 'gris', name: 'Sudadera gris', color: [0.42, 0.44, 0.46], price: 0 },

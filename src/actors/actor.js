@@ -18,6 +18,10 @@ export class Actor {
     this.h.stepCb = (run) => { if (this.game.audio && distXZ(this.pos, this.game.player.pos) < 18) this.game.audio.step(this.pos, this.game.world.surfaceAt(this.pos[0], this.pos[2]), 0.5 + run * 0.5); };
     this.h.onImpact = () => { this.game.audio.thud(this.pos, 1); this.game.fx.dust(this.pos); };
   }
+  setLook(look) {
+    const old = this.h, h = new Humanoid(look); h.pos = old.pos; h.yaw = old.yaw; h.stepCb = old.stepCb; h.onImpact = old.onImpact; h.hideHead = old.hideHead; h.hideArms = old.hideArms;
+    this.h = h; this.look = look; this.radius = 0.32 * (look.width || 1); this.height = 1.75 * (look.height || 1);
+  }
   get pos() { return this.h.pos; }
   get yaw() { return this.h.yaw; }
   set yaw(v) { this.h.yaw = v; }
@@ -40,6 +44,7 @@ export class Actor {
       if (d < m && d > 1e-4) { const push = (m - d) * (o.isPlayer ? 1 : 0.5); p[0] += (dx / d) * push; p[2] += (dz / d) * push; }
     }
     w.collide(p, this.radius, this.height);
+    this.game.traffic.collide(this); for (const t of this.game.trains) t.collide(this);
     const g = w.groundAt(p[0], p[2]);
     if (this.vy !== 0 || p[1] > g + 0.01) { this.vy -= 22 * dt; p[1] += this.vy * dt; if (p[1] <= g) { p[1] = g; this.vy = 0; this.onGround = true; } else this.onGround = false; }
     else { p[1] = damp(p[1], g, 25, dt); this.onGround = true; }

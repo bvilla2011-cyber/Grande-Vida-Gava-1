@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<!-- Herramienta de control de calidad: personajes principales de frente, de lado y de espaldas.
+     Abrir con el servidor local: http://localhost:8080/tools/retratos.html?view=front|side|back|face&set=main|civ|zombie -->
+<html lang="es"><head><meta charset="utf-8"><title>Retratos · BOXING</title>
+<style>html,body{margin:0;background:#222;color:#fff;font:14px Arial}canvas{width:100vw;height:100vh;display:block}#lbl{position:fixed;left:0;right:0;bottom:8px;display:flex;justify-content:space-around;text-shadow:0 1px 2px #000}</style></head>
+<body><canvas id="c"></canvas><div id="lbl"></div>
+<script type="module">
+import { Renderer } from '../src/engine/renderer.js';
+import { Builder, unitMeshes } from '../src/engine/geometry.js';
+import { WorldTime } from '../src/world/time.js';
+import { Humanoid } from '../src/actors/humanoid.js';
+import { LOOKS, civilianLook, zombieLook } from '../src/actors/looks.js';
+import { L } from '../src/engine/textures.js';
+const q = new URLSearchParams(location.search), view = q.get('view') || 'front', set = q.get('set') || 'main';
+const r = new Renderer(document.getElementById('c'));
+const U = {}; for (const [k, b] of Object.entries(unitMeshes())) U[k] = r.createMesh(b);
+const g = new Builder(); g.ground(-40, -40, 40, 40, 0, [0.9, 0.9, 0.9], L.PANOT, 1.6); g.box(0, 0, 4, 40, 6, 0.4, [0.85, 0.82, 0.78], { layer: L.FACADE_BRICK, tile: [3.5, 3.1] }); r.addStatic(r.createMesh(g));
+const t = new WorldTime(+(q.get('h') || 11)); t.compute();
+let list;
+if (set === 'main') list = [['Alex 2026', LOOKS.salex26], ['Salex 2032', LOOKS.salex32], ['Gratrock 2026', LOOKS.gratrock26], ['Gratrock 2032', LOOKS.gratrock32], ['Potri', LOOKS.potri], ['Gollais', LOOKS.gollais], ['Madre', LOOKS.madre]];
+else if (set === 'civ') list = Array.from({ length: 10 }, (_, i) => [civilianLook(i * 17 + 3, { era: i < 5 ? '2026' : '2032' }).role, civilianLook(i * 17 + 3, { era: i < 5 ? '2026' : '2032' })]);
+else list = Array.from({ length: 8 }, (_, i) => ['infectado ' + (i + 1), zombieLook(i % 3 === 2 ? 'grandullon' : 'errante', i * 31 + 5)]);
+const yaw = { front: 0, side: -Math.PI / 2, back: Math.PI, face: 0 }[view];
+const gap = 0.95, hs = list.map(([n, look], i) => { const h = new Humanoid(look); h.pos = [-(i - (list.length - 1) / 2) * gap, 0, 0]; h.yaw = yaw; h.stance = q.get('stance') || 'relaxed'; h.blink = 3; for (let k = 0; k < 40; k++) h.update(1 / 30); return h; });
+const face = view === 'face', idx = +(q.get('i') || 2);
+const cam = face ? { pos: [hs[idx].pos[0], 1.62 * hs[idx].s, -0.75], yaw: 0, pitch: -0.02, fov: 0.42 } : { pos: [0, 1.15, -(list.length * 0.62 + 1.2)], yaw: 0, pitch: -0.04, fov: 0.9 };
+cam.yaw = Math.PI; // mirar hacia +z
+hs.forEach((h) => h.draw(r, U, 0)); r.render(cam, t.env, [], [0, 1, 0]);
+document.getElementById('lbl').innerHTML = face ? `<span>${list[idx][0]}</span>` : list.map(([n]) => `<span>${n}</span>`).join('');
+window.done = true;
+</script></body></html>

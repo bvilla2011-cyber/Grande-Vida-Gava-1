@@ -62,4 +62,5 @@ export const POI = {
   pakiDoor: [-22, 0.12, -36.5], pakiInside: [-24, 0.12, -29], pakiWall: [-31.3, 0.12, -26], pakiCounter: [-19.6, 0.12, -27],
   station: [0, 0.12, 117], stationHall: [0, 0.12, 130], stationPlatform: [-20, 0.47, 142], gollaisSpot: [-52, 0.47, 142],
   placaCat: [44, 0.12, 40], balmes: [-96, 0.12, -6],
+  institutGate: [96.5, 0.12, -37.5], crash: [136, 0, 90], convoyPlatform: [-10, 0.47, 143], stationEntrance: [0, 0.12, 120],
 };

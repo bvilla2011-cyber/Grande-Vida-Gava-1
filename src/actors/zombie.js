@@ -23,11 +23,12 @@ export class Zombie extends Actor {
     if (this.think <= 0) {
       this.think = rand(0.4, 0.8);
       const range = this.T.detect * (1 + night * 0.6) * (this.mode === 'sleep' ? 1 : 1);
-      this.target = g.findPrey(this, range);
+      this.target = this.lockTarget && this.lockTarget.state === 'alive' && !this.lockTarget.removed ? this.lockTarget : g.findPrey(this, range);
       if (!this.target && this.hunt && this.mode !== 'sleep' && this.hunt.state === 'alive') this.target = this.hunt;
       if (this.target && this.mode === 'sleep') { this.mode = 'wake'; this.h.stance = 'zombie'; this.h.startFall(false, 0.2, false); this.h.fall.a = 1.48; this.h.fall.ground = true; this.h.getUp(); g.audio.groan(this.pos, 'corredor'); }
       else if (this.target) this.mode = 'chase'; else if (this.mode === 'chase') this.mode = 'wander';
     }
+    if (this.mode === 'still') { this.stop(dt); this.physics(dt); this.h.update(dt); return; }
     if (this.mode === 'sleep') { this.stop(dt); }
     else if (this.mode === 'wake') { this.stop(dt); if (!this.h.down) this.mode = 'chase'; }
     else if (this.mode === 'chase' && this.target) {

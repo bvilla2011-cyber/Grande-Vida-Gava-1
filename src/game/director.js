@@ -23,7 +23,7 @@ export class Director {
   async shotWait(from, to, dur, fov) { this.shot(from, to, dur, fov); await this.waitReal(dur); }
   hint(text, dur = 6) { this.g.ui.hint(text, dur); }
   // ---------- diálogo ----------
-  actorFor(who) { return who === 'salex' ? this.g.player : this.g.named[who] || null; }
+  actorFor(who) { return who === 'salex' || who === 'alex' ? this.g.player : this.g.named[who] || null; }
   async lines(list, opts = {}) {
     const g = this.g, tok = this.token; g.dialogueActive = true; if (opts.lock !== false) this.lock(true);
     for (const ln of list) {
@@ -51,6 +51,12 @@ export class Director {
     g.ui.phone({ name: SPEAKERS[caller]?.name || caller, ringing: false });
     g.player.h.stance = 'phone'; await this.lines(list, { phone: true, lock, look: false }); g.ui.phone(null);
     return 'answer';
+  }
+  // llamada saliente sin respuesta (o sin cobertura)
+  async callOut(name, dur = 4, fail = 'Sin respuesta') {
+    const g = this.g, c = g.audio.ctx; g.ui.phone({ name, ringing: false, status: 'Llamando…' });
+    if (c) { let t = c.currentTime; for (let k = 0; k < Math.floor(dur / 1.5); k++) { const o = c.createOscillator(), gg = c.createGain(); o.frequency.value = 425; gg.gain.setValueAtTime(0.05, t); gg.gain.setValueAtTime(0, t + 0.6); o.connect(gg); gg.connect(g.audio.bus.sfx); o.start(t); o.stop(t + 0.7); t += 1.5; } }
+    await this.waitReal(dur); g.ui.phone({ name, ringing: false, status: fail }); await this.waitReal(1.6); g.ui.phone(null);
   }
   // ---------- objetivos ----------
   async objective(text, target, radius = 2.5, opts = {}) {

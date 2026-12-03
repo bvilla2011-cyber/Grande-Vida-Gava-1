@@ -7,7 +7,8 @@ export const L = {
   WHITE: 0, FACADE_A: 1, FACADE_B: 2, FACADE_C: 3, SHUTTER: 4, SHOP: 5, ASPHALT: 6, PANOT: 7, GRASS: 8,
   CONCRETE: 9, GRAFFITI: 10, WOOD: 11, TILE: 12, RUST: 13, POSTERS: 14, ROOF: 15, DIRT: 16, ASPHALT_LANE: 17,
   GYM: 18, RING: 19, TRAIN: 20, STATION: 21, BRICK: 22, FACADE_D: 23, PLASTER_IN: 24, FABRIC: 25, LEAVES: 26,
-  SIGN0: 27,
+  GLASS: 27, HAZARD: 28, PLANE: 29, SCORCH: 30, FACADE_BRICK: 31, FACADE_E: 32, TRAIN26: 33, TV: 34,
+  SIGN0: 35,
 };
 
 export const SIGNS = [
@@ -34,6 +35,17 @@ export const SIGNS = [
   { id: 'perruq', t: 'PERRUQUERIA LOLI', s: 'Tallem amb tisores', bg: '#c2387a', fg: '#ffffff' },
   { id: 'mercat', t: 'MERCAT CLANDESTÍ', s: 'Es canvia de tot', bg: '#333', fg: '#ffcc33' },
   { id: 'salex', t: 'Portal 14', s: 'Família Carpio — 1r 2a', bg: '#d9d4c7', fg: '#222', plaque: true },
+  { id: 'institut', t: 'INSTITUT LA RIERA', s: 'Educació Secundària · Gavà', bg: '#2f5f8a', fg: '#ffffff' },
+  { id: 'obres', t: 'OBRES', s: 'Disculpin les molèsties', bg: '#f2c200', fg: '#111111', warn: true },
+  { id: 'barnasud26', t: 'BARNASUD', s: 'Centre Comercial · 800 m →', bg: '#d8501e', fg: '#ffffff' },
+  { id: 'bar26', t: 'BAR LA RAMBLA', s: 'Esmorzars · Menú del dia', bg: '#7a1f1f', fg: '#ffe9c4' },
+  { id: 'farmacia26', t: '✚ FARMÀCIA', s: 'Oberta', bg: '#0f6d3c', fg: '#ffffff' },
+  { id: 'parada', t: 'PARADA BUS', s: 'L94 · L97 · Rambla - Estació', bg: '#c8102e', fg: '#ffffff' },
+  { id: 'evacuacio', t: 'EVACUACIÓ → ESTACIÓ', s: 'Protecció Civil', bg: '#c8102e', fg: '#ffffff', warn: false },
+  { id: 'castell26', t: '← CASTELLDEFELS', s: 'C-245 · Platja', bg: '#1f4fa0', fg: '#ffffff' },
+  { id: 'vilad26', t: 'VILADECANS →', s: 'C-245 · Barcelona', bg: '#1f4fa0', fg: '#ffffff' },
+  { id: 'gavamar26', t: 'GAVÀ MAR', s: 'Platja · 2 km', bg: '#1f4fa0', fg: '#ffffff' },
+  { id: 'tintorer26', t: 'CAN TINTORER', s: 'Zona Esportiva · Piscina', bg: '#2b2b6b', fg: '#ffffff' },
 ];
 export const signLayer = (id) => L.SIGN0 + SIGNS.findIndex((s) => s.id === id);
 export const LAYER_COUNT = L.SIGN0 + SIGNS.length;
@@ -202,12 +214,42 @@ function drawLayer(ctx, layer, r) {
         ctx.fillStyle = `rgb(${235 - r() * 30},${230 - r() * 30},${210 - r() * 40})`; ctx.fillRect(-70, -70, 140, 145);
         ctx.fillStyle = '#222'; ctx.font = 'bold 15px Arial'; ctx.textAlign = 'center'; ctx.fillText(r() < 0.5 ? 'DESAPAREGUT' : 'DESAPARECIDO', 0, -50);
         ctx.fillStyle = '#777'; ctx.fillRect(-32, -40, 64, 64); ctx.fillStyle = '#bbb'; ctx.beginPath(); ctx.arc(0, -16, 14, 0, 7); ctx.fill(); ctx.fillRect(-20, 2, 40, 22);
-        ctx.fillStyle = '#333'; ctx.font = '11px Arial'; ctx.fillText('Comboi 2031 · Gavà', 0, 42); ctx.fillText('Si el veus, avisa', 0, 58); ctx.restore();
+        ctx.fillStyle = '#333'; ctx.font = '11px Arial'; ctx.fillText('Comboi 2026 · Gavà', 0, 42); ctx.fillText('Si el veus, avisa', 0, 58); ctx.restore();
       }
       break;
     }
     case L.ROOF: { ctx.fillStyle = '#76716a'; ctx.fillRect(0, 0, SIZE, SIZE); noise(ctx, r, 9000, 0.15, 3); stains(ctx, r, 8, 'rgba(30,30,30,0.25)'); break; }
     case L.PLASTER_IN: { ctx.fillStyle = '#d7cfbd'; ctx.fillRect(0, 0, SIZE, SIZE); noise(ctx, r, 3000, 0.05, 3); stains(ctx, r, 4, 'rgba(90,70,40,0.06)'); ctx.fillStyle = 'rgba(0,0,0,0.12)'; ctx.fillRect(0, SIZE - 30, SIZE, 30); break; }
+    case L.GLASS: { ctx.fillStyle = 'rgba(0,0,0,0)'; ctx.clearRect(0, 0, SIZE, SIZE); break; }
+    case L.HAZARD: { for (let x = -SIZE; x < SIZE * 2; x += 64) { ctx.fillStyle = (x / 64) % 2 ? '#d42020' : '#f4f4f0'; ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + 64, 0); ctx.lineTo(x + 64 + SIZE, SIZE); ctx.lineTo(x + SIZE, SIZE); ctx.fill(); } noise(ctx, r, 2000, 0.06); break; }
+    case L.PLANE: { // librea ficticia para el fuselaje cilíndrico: u = alrededor, v = a lo largo
+      ctx.fillStyle = '#eef0f2'; ctx.fillRect(0, 0, SIZE, SIZE); ctx.fillStyle = '#c9ccd0'; ctx.fillRect(SIZE * 0.66, 0, SIZE * 0.18, SIZE);
+      for (const x of [SIZE * 0.93, SIZE * 0.53]) { ctx.fillStyle = '#1d4f91'; ctx.fillRect(x, 0, 30, SIZE); ctx.fillStyle = '#e0a21a'; ctx.fillRect(x + 30, 0, 8, SIZE); }
+      for (const x of [SIZE * 0.06, SIZE * 0.44]) for (let y = 6; y < SIZE; y += 18) { ctx.fillStyle = '#1b2430'; ctx.beginPath(); ctx.ellipse(x, y, 7, 5, 0, 0, 7); ctx.fill(); }
+      for (const x of [SIZE * 0.14, SIZE * 0.36]) { ctx.save(); ctx.translate(x, SIZE * 0.55); ctx.rotate(Math.PI / 2); ctx.fillStyle = '#1d4f91'; ctx.font = 'italic bold 44px Arial'; ctx.textAlign = 'center'; ctx.fillText('AEROMED', 0, 14); ctx.restore(); }
+      noise(ctx, r, 1500, 0.04); break; }
+    case L.SCORCH: { ctx.fillStyle = '#2a2622'; ctx.fillRect(0, 0, SIZE, SIZE); noise(ctx, r, 9000, 0.25, 4); stains(ctx, r, 14, 'rgba(0,0,0,0.5)', 90); stains(ctx, r, 5, 'rgba(120,60,20,0.25)', 50); break; }
+    case L.FACADE_BRICK: { // bloque de ladrillo visto de los 70
+      ctx.fillStyle = '#8a5a40'; ctx.fillRect(0, 0, SIZE, SIZE);
+      for (let y = 0, row = 0; y < SIZE; y += 16, row++) for (let x = (row % 2) * -16; x < SIZE; x += 32) { const c = 120 + r() * 40; ctx.fillStyle = `rgb(${c},${c * 0.6},${c * 0.44})`; ctx.fillRect(x + 1, y + 1, 30, 14); }
+      const wx = 130, wy = 90, ww = 250, wh = 230; ctx.fillStyle = '#cfcac0'; ctx.fillRect(wx - 12, wy - 8, ww + 24, wh + 26);
+      ctx.fillStyle = '#2b3440'; ctx.fillRect(wx, wy, ww, wh); setAlphaRect(ctx, wx + 6, wy + wh * 0.35, ww - 12, wh * 0.62);
+      ctx.fillStyle = '#9a8a6a'; ctx.fillRect(wx, wy, ww, wh * 0.35); for (let y = wy; y < wy + wh * 0.35; y += 9) { ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(wx, y, ww, 2); }
+      ctx.fillStyle = '#d8d2c4'; ctx.fillRect(wx + ww / 2 - 3, wy + wh * 0.35, 6, wh * 0.65); ctx.fillStyle = '#bdb7aa'; ctx.fillRect(wx - 20, wy + wh + 10, ww + 40, 14);
+      if (r() < 0.6) { ctx.fillStyle = '#e8e8e8'; ctx.fillRect(wx + ww - 70, wy + wh - 60, 60, 44); ctx.fillStyle = '#9a9a9a'; for (let i = 0; i < 5; i++) ctx.fillRect(wx + ww - 66, wy + wh - 54 + i * 8, 52, 3); } // aire acondicionado
+      ctx.fillStyle = 'rgba(60,60,60,0.7)'; ctx.fillRect(SIZE - 22, 0, 10, SIZE); // bajante
+      noise(ctx, r, 2500, 0.08, 2); break; }
+    case L.FACADE_E: { // residencial moderno: revoco blanco y ventanales
+      ctx.fillStyle = '#e9e6df'; ctx.fillRect(0, 0, SIZE, SIZE); ctx.fillStyle = '#5d6166'; ctx.fillRect(0, 0, SIZE, 30);
+      ctx.fillStyle = '#2b3440'; ctx.fillRect(40, 100, SIZE - 80, 300); setAlphaRect(ctx, 46, 106, SIZE - 92, 288);
+      ctx.fillStyle = '#d8d8d8'; ctx.fillRect(40, 100, 8, 300); ctx.fillRect(SIZE / 2, 100, 6, 300);
+      ctx.fillStyle = 'rgba(180,200,210,0.85)'; ctx.fillRect(20, 330, SIZE - 40, 70); ctx.fillStyle = '#c0c4c8'; ctx.fillRect(20, 400, SIZE - 40, 12); // barandilla de vidrio
+      noise(ctx, r, 1500, 0.04, 2); break; }
+    case L.TRAIN26: { ctx.fillStyle = '#f2f2f0'; ctx.fillRect(0, 0, SIZE, SIZE); ctx.fillStyle = '#c8261f'; ctx.fillRect(0, SIZE * 0.68, SIZE, 30); ctx.fillStyle = '#777'; ctx.fillRect(0, SIZE * 0.68 + 30, SIZE, 6);
+      for (let x = 30; x < SIZE; x += 120) { ctx.fillStyle = '#24282c'; ctx.fillRect(x, 120, 80, 150); setAlphaRect(ctx, x + 4, 124, 72, 142); } ctx.fillStyle = '#c8261f'; ctx.font = 'bold 40px Arial'; ctx.fillText('R2 Sud', 20, 470); break; }
+    case L.TV: { const g = ctx.createLinearGradient(0, 0, 0, SIZE); g.addColorStop(0, '#2c5d9e'); g.addColorStop(1, '#0d2340'); ctx.fillStyle = g; ctx.fillRect(0, 0, SIZE, SIZE);
+      ctx.fillStyle = '#e8b089'; ctx.beginPath(); ctx.ellipse(SIZE * 0.38, SIZE * 0.42, 50, 64, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#1b1b22'; ctx.fillRect(SIZE * 0.24, SIZE * 0.52, 150, 160);
+      ctx.fillStyle = '#c8102e'; ctx.fillRect(0, SIZE * 0.78, SIZE, 60); ctx.fillStyle = '#fff'; ctx.font = 'bold 30px Arial'; ctx.fillText('ÚLTIMA HORA · INCIDENTS ALS HOSPITALS', 14, SIZE * 0.78 + 40); break; }
     case L.FABRIC: { ctx.fillStyle = '#888'; ctx.fillRect(0, 0, SIZE, SIZE); for (let i = 0; i < SIZE; i += 4) { ctx.fillStyle = 'rgba(0,0,0,0.08)'; ctx.fillRect(i, 0, 2, SIZE); ctx.fillRect(0, i, SIZE, 2); } break; }
     default: {
       const s = SIGNS[layer - L.SIGN0]; if (s) drawSign(ctx, s, r);
@@ -216,7 +258,7 @@ function drawLayer(ctx, layer, r) {
 }
 
 function graffitiTags(ctx, r, n, big = false) {
-  const words = ['SALEX', 'GVÀ 08850', 'POTRI KING', 'ON SÓN?', '2031', 'NO ET RINDIS', 'BICHOS FORA', 'GOLLAIS', 'R2 SUD', 'FUCK EL COMBOI', 'CT CREW', 'ZOMBIS NO'];
+  const words = big ? ['SALEX', 'GVÀ 08850', 'POTRI KING', 'ON SÓN?', '3/12/26', 'NO ET RINDIS', 'BICHOS FORA', 'GOLLAIS', 'R2 SUD', 'FUCK EL COMBOI', 'CT CREW', 'ZOMBIS NO'] : ['GVÀ 08850', 'POTRI KING', 'R2 SUD', 'CT CREW', 'KRS', 'BRS 08'];
   const cols = ['#e33b3b', '#2c8fd6', '#f0c419', '#4cc36b', '#e85ad6', '#ffffff', '#111'];
   for (let i = 0; i < n; i++) {
     ctx.save(); ctx.translate(40 + r() * (SIZE - 80), 80 + r() * (SIZE - 120)); ctx.rotate((r() - 0.5) * 0.5);

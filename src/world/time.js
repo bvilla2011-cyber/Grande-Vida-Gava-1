@@ -12,7 +12,7 @@ const KEYS = [ // por elevación del sol (seno)
 ];
 
 export class WorldTime {
-  constructor(hour = 9) { this.hour = hour; this.day = 1; this.speed = 1; this.weather = { rain: 0, target: 0, next: 300 }; this.env = {}; this.t = 0; }
+  constructor(hour = 9) { this.offset = 0; this.hour = hour; this.day = 1; this.speed = 1; this.weather = { rain: 0, target: 0, next: 300 }; this.env = {}; this.t = 0; }
   update(dt) {
     this.t += dt;
     this.hour += (dt * this.speed) / SECONDS_PER_HOUR;
@@ -22,9 +22,9 @@ export class WorldTime {
     w.rain += clamp(w.target - w.rain, -dt * 0.05, dt * 0.05);
     this.compute();
   }
-  get isNight() { return this.hour < 6.5 || this.hour > 20.5; }
+  get isNight() { const h = this.hour - this.offset; return h < 6.5 || h > 20.5; }
   compute() {
-    const a = ((this.hour - 6) / 12) * Math.PI; // 6h amanecer, 18h atardecer
+    const a = ((this.hour - this.offset - 6) / 12) * Math.PI; // 6h amanecer, 18h atardecer (offset: diciembre amanece más tarde)
     const sun = v3.norm([Math.cos(a) * 0.75, Math.sin(a), -0.45]);
     const e = sun[1];
     let i = 0; while (i < KEYS.length - 2 && e > KEYS[i + 1].e) i++;

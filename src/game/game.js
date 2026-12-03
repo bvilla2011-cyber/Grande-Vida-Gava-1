@@ -16,7 +16,9 @@ import { Events, FX } from './fx.js';
 import { attack } from './combat.js';
 import { Population, NAMED, makeNamed } from '../actors/population.js';
 import { Zombie } from '../actors/zombie.js';
+import { LOOKS } from '../actors/looks.js';
 import { UI } from '../ui/ui.js';
+import { Traffic } from '../world/traffic.js';
 import { MISSIONS } from '../data/missions.js';
 import { GRATROCK_IDLE, SHOP_LINES, M1 } from '../data/dialogues.js';
 import { SALEX_BARKS } from '../data/barks.js';
@@ -27,13 +29,13 @@ const DEFAULT_SETTINGS = { quality: 'high', shadows: 2048, renderScale: 1, drawD
 export class Game {
   constructor(canvas) {
     this.canvas = canvas; this.renderer = new Renderer(canvas);
-    this.world = new World(this.renderer); this.world.build();
+    this.era = '2032'; this.world = new World(this.renderer, this.era); this.world.build(); this.dogs = []; this.trains = []; this.effects = [];
     this.U = {}; for (const [k, b] of Object.entries(unitMeshes())) this.U[k] = this.renderer.createMesh(b);
     this.time_ = new WorldTime(19.2); this.time_.compute(); this.time = 0; this.playtime = 0;
     this.audio = new AudioEngine(); this.input = new Input(canvas); this.events = new Events(); this.fx = new FX(this);
     this.prog = new Progression(this); this.saves = new SaveSystem(); this.director = new Director(this); this.missions = new MissionManager(this);
     this.npcs = []; this.zombies = []; this.named = {}; this.interacts = []; this.props = {};
-    this.player = new Player(this); this.ui = new UI(this); this.population = new Population(this);
+    this.player = new Player(this); this.ui = new UI(this); this.population = new Population(this); this.traffic = new Traffic(this);
     this.mode = 'menu'; this.cinematic = null; this.marker = null; this.lookTarget = null; this.dialogueActive = false; this.activeFight = null;
     this.flags = {}; this.decisions = {}; this.memory = {}; this.state = { reputation: 0, rel: { gratrock: 20, vecinos: 0, gollais: -20, contrabandistas: 0 } };
     this.settings = { ...DEFAULT_SETTINGS }; this.fps = 60; this.subStack = [];
@@ -47,6 +49,24 @@ export class Game {
     const s = await this.saves.loadSettings(); if (s) this.settings = { ...DEFAULT_SETTINGS, ...s, bindings: { ...DEFAULT_BINDINGS, ...(s.bindings || {}) } };
     this.applySettings(); this.ui.mainMenu(!!(await this.saves.latest()));
     this.last = performance.now(); requestAnimationFrame((t) => this.frame(t));
+  }
+  // ---------- épocas ----------
+  // Reconstruye la ciudad: '2026' viva, '2026b' tras la caída del avión, '2032' seis años después
+  setEra(era, force = false) {
+    if (this.era === era && !force) return;
+    const r = this.renderer, gl = r.gl, keep = this.era === '2026' && era === '2026b' && this.mode !== 'menu';
+    for (const m of this.world.meshes) gl.deleteVertexArray(m.vao);
+    r.static = []; this.era = era; this.world = new World(r, era); this.world.build();
+    const oldActive = this.population.active;
+    if (!keep) { for (const a of [...this.npcs, ...this.zombies]) if (!a.isNamed) a.remove(); this.npcs = this.npcs.filter((n) => !n.removed); this.zombies = []; this.dogs = []; this.trains = []; this.traffic.clear(); this.fx.reset(); this.effects.forEach((e) => e.stop && e.stop()); this.effects = []; }
+    this.population = new Population(this); this.traffic.panic = era === '2026b'; this.traffic.enabled = era === '2026';
+    if (keep) { this.population.active = oldActive; for (const n of this.npcs) if (!n.isNamed) { n.spot = null; n.setMode('panic'); n.panicLook = this.world.crashPos ? [this.world.crashPos[0], 30, this.world.crashPos[2]] : null; } }
+    this.interacts = this.interacts.filter((i) => i.temp); this.setupInteracts(); this.ui.mapCanvas = this.ui.renderMap();
+    const look = era === '2032' ? LOOKS.salex32 : LOOKS.salex26; this.player.setLook({ ...look });
+    if (era === '2032') this.wearOutfit(this.prog.outfit);
+    const G = { '2026': { sat: 1.1, contrast: 1.02, bright: 0.0, tint: [1.04, 1.0, 0.94] }, '2026b': { sat: 0.92, contrast: 1.05, bright: -0.01, tint: [1.05, 0.97, 0.88] }, '2032': { sat: 0.74, contrast: 1.06, bright: -0.01, tint: [0.97, 1.0, 0.91] } }[era];
+    Object.assign(r.grade, G); this.time_.offset = era === '2032' ? 0 : 1.0; this.time_.speed = era === '2032' ? 1 : 0.5;
+    if (era !== '2032') this.time_.weather = { rain: 0, target: 0, next: 99999 };
   }
   // ---------- actores ----------
   get actors() { return [this.player, ...this.npcs, ...this.zombies]; }
@@ -74,7 +94,7 @@ export class Game {
   }
   teleport(pos, yaw) { const p = this.player; p.pos[0] = pos[0]; p.pos[1] = pos[1]; p.pos[2] = pos[2]; if (yaw !== undefined) p.yaw = yaw; p.vel[0] = p.vel[1] = 0; }
   addRep(k, v) { this.state.rel[k] = clamp((this.state.rel[k] || 0) + v, -100, 100); if (k === 'gratrock' && v > 0) this.state.reputation = clamp(this.state.reputation + v * 0.5, -100, 100); }
-  wearOutfit(id) { const o = OUTFITS.find((x) => x.id === id); this.prog.outfit = id; this.player.look.shirt = o.color; }
+  wearOutfit(id) { const o = OUTFITS.find((x) => x.id === id); this.prog.outfit = id; const L = this.player.look; L.shirt = o.color; L.topLayer = id === 'gris' && this.era !== '2026' ? LOOKS.salex32.topLayer : undefined; }
   // ---------- eventos de combate ----------
   setupEvents() {
     this.events.on('hit', ({ a, t, kind, blocked, counter }) => {
@@ -101,6 +121,7 @@ export class Game {
   removeInteract(o) { this.interacts = this.interacts.filter((x) => x !== o); }
   setupInteracts() {
     const A = (pos, label, action, enabled = () => true, radius = 1.8) => this.addInteract({ pos, label, action, enabled, radius });
+    if (this.era !== '2032') return;
     A([-27.6, 0.12, -116], 'Sofá: dormir o guardar', () => this.sofa(), () => !this.missions.active || this.missions.active.stage > 0);
     A([-27, 0.12, -120.4], 'Armario: cambiarse de ropa', () => { this.openSub(() => this.ui.wardrobe(false)); });
     A([-21.5, 0.12, -23.3], 'Comprar en El Paki', () => this.shop(), () => { const d = this.named.dependiente; return d && d.state === 'alive' && !this.activeFight && !this.mem('dependiente').hostile; });
@@ -196,6 +217,7 @@ export class Game {
   async menuAction(a) {
     await this.audio.init(); this.audio.applyVolumes();
     if (a === 'new') return this.newGame();
+    if (a === 'prologue') return this.newGame(true);
     if (a === 'continue') { const s = await this.saves.latest(); if (s) return this.loadSlot(s); }
     if (a === 'load') return this.ui.savesMenu('load');
     if (a === 'save') return this.ui.savesMenu('save');
@@ -208,7 +230,7 @@ export class Game {
     if (a === 'quit') { this.ui.openOverlay('<div class="credits"><h2>Hasta la próxima, campeón.</h2><p>Puedes cerrar esta pestaña cuando quieras.</p><button class="btn" data-a="back">Volver al menú</button></div>', { onAction: () => this.ui.mainMenu(this.hasSave) }); }
   }
   async slotAction(mode, slot, meta) {
-    if (mode === 'save') { await this.saveSlot(slot); this.ui.notify('Partida guardada'); return this.ui.savesMenu('save'); }
+    if (mode === 'save') { if (this.replayPrologue) { this.ui.flash('Durante la repetición del prólogo no se sobrescriben las partidas de la campaña.', 'bad'); return; } await this.saveSlot(slot); this.ui.notify('Partida guardada'); return this.ui.savesMenu('save'); }
     if (meta && (!meta.corrupt || meta.recoverable)) return this.loadSlot(slot);
     this.ui.flash(meta?.corrupt ? 'Ese guardado está dañado' : 'Ranura vacía', 'bad');
   }
@@ -234,27 +256,29 @@ export class Game {
   // ---------- partida ----------
   resetWorld() {
     this.missions.abort(); for (const a of [...this.npcs, ...this.zombies]) a.remove(); this.npcs = []; this.zombies = []; this.named = {}; this.population.active.clear();
+    this.traffic.stopSounds(); this.traffic.clear(); this.trains = []; this.effects.forEach((e) => e.stop && e.stop()); this.effects = []; this.fx.reset(); this.dogs = []; this.cinematicBlur(0); this.audio.muffle(0);
     this.flags = {}; this.decisions = {}; this.memory = {}; this.state = { reputation: 0, rel: { gratrock: 20, vecinos: 0, gollais: -20, contrabandistas: 0 } }; this.props = {};
     this.prog.reset(); this.wearOutfit('gris'); this.time = 0; this.playtime = 0; this.training = null; this.marker = null;
     const p = this.player; p.state = 'alive'; p.h.fall = null; p.refreshStats(); p.hp = p.maxHp; p.sta = p.maxSta; p.pitch = 0;
     this.placeNamed('gratrock', 'gymChair'); this.placeNamed('dependiente', 'paki');
   }
-  async newGame() {
-    this.resetWorld(); this.ui.closeOverlay(); this.ui.show(true); this.mode = 'playing'; this.input.lock();
-    this.audio.startAmbience(); this.audio.music('explore'); this.time_.hour = 9; this.time_.day = 1; this.time_.weather = { rain: 0, target: 0, next: 400 };
-    this.missions.start('m1', 0);
+  // Nueva partida = prólogo (2026). replay: repetir el prólogo sin tocar la campaña (guarda en su propia ranura)
+  async newGame(replay = false) {
+    this.replayPrologue = replay; this.resetWorld(); this.ui.closeOverlay(); this.ui.show(true); this.mode = 'playing'; this.input.lock();
+    this.audio.startAmbience(); this.time_.day = 1;
+    this.missions.start('m0', 0);
   }
   serialize() {
     const p = this.player;
-    return { v: 1, player: { pos: [...p.pos], yaw: p.yaw, pitch: p.pitch, hp: p.hp, sta: p.sta }, prog: this.prog.toJSON(), time: { hour: this.time_.hour, day: this.time_.day, rain: this.time_.weather.rain }, missions: this.missions.toJSON(), flags: this.flags, decisions: this.decisions, memory: this.memory, state: this.state, playtime: this.playtime, gameTime: this.time, settings: { bindings: this.settings.bindings } };
+    return { v: 2, era: this.era, player: { pos: [...p.pos], yaw: p.yaw, pitch: p.pitch, hp: p.hp, sta: p.sta }, prog: this.prog.toJSON(), time: { hour: this.time_.hour, day: this.time_.day, rain: this.time_.weather.rain }, missions: this.missions.toJSON(), flags: this.flags, decisions: this.decisions, memory: this.memory, state: this.state, playtime: this.playtime, gameTime: this.time, settings: { bindings: this.settings.bindings } };
   }
-  meta() { const a = this.missions.active; return { mission: a ? MISSIONS[a.id].title : this.missions.done.size ? 'Exploración libre' : 'Inicio', level: this.prog.level, playtime: this.playtime, thumb: this.renderer.thumbnail() }; }
+  meta() { const a = this.missions.active; return { mission: a ? (a.id === 'm0' ? 'Prólogo · ' : '') + MISSIONS[a.id].title : this.missions.done.size ? 'Exploración libre' : 'Inicio', level: this.prog.level, playtime: this.playtime, thumb: this.renderer.thumbnail() }; }
   async saveSlot(slot) { try { await this.saves.save(slot, this.serialize(), this.meta()); return true; } catch (e) { console.error(e); this.ui.flash('No se pudo guardar: ' + e.message, 'bad'); return false; } }
-  autosave() { if (this.mode === 'menu') return; this.saveSlot('auto').then((ok) => ok && this.ui.notify('Autoguardado', 'save')); }
+  autosave() { if (this.mode === 'menu') return; this.saveSlot(this.replayPrologue ? 'prologo' : 'auto').then((ok) => ok && this.ui.notify('Autoguardado', 'save')); }
   async loadSlot(slot, silent = false) {
     let res; try { res = await this.saves.load(slot); } catch (e) { this.ui.flash(e.message, 'bad'); return; }
     if (!res) { this.ui.flash('Ranura vacía', 'bad'); return; }
-    const d = res.data; this.resetWorld();
+    const d = res.data; this.resetWorld(); this.setEra(d.era || '2032', true); this.replayPrologue = slot === 'prologo';
     this.prog.fromJSON(d.prog); this.wearOutfit(this.prog.outfit); this.player.refreshStats();
     Object.assign(this.flags, d.flags); Object.assign(this.decisions, d.decisions); this.memory = d.memory || {}; this.state = d.state || this.state;
     this.time_.hour = d.time.hour; this.time_.day = d.time.day; this.time_.weather.rain = d.time.rain || 0; this.time = d.gameTime || 0; this.playtime = d.playtime || 0;
@@ -301,8 +325,12 @@ export class Game {
     this.director.update(); this.missions.update(); this.population.update(dt);
     if (this.mode === 'playing') this.player.update(dt); else this.player.h.update(dt);
     for (const n of this.npcs) n.update(dt); for (const z of this.zombies) z.update(dt);
+    this.traffic.update(dt); for (const d of this.dogs) d.update(dt, this.world); for (const t of this.trains) t.update(dt);
+    for (const e of this.effects) e.update(dt); this.effects = this.effects.filter((e) => !e.done);
     this.npcs = this.npcs.filter((n) => !n.removed); this.zombies = this.zombies.filter((n) => !n.removed);
     this.updateTraining();
+    // ayuda suave para mirar al avión (el jugador puede seguir moviendo la cámara)
+    if (this.lookAssist && !this.cinematic && this.lookAssist.pos) { const tp = this.lookAssist.pos, e = this.player.camera().pos; const yaw = Math.atan2(tp[0] - e[0], -(tp[2] - e[2])), pitch = Math.atan2(tp[1] - e[1], Math.hypot(tp[0] - e[0], tp[2] - e[2])); this.player.yaw = dampAngle(this.player.yaw, yaw, 1.3, real); this.player.pitch = damp(this.player.pitch, clamp(pitch, -1.2, 1.3), 1.3, real); }
     // mirar a quien habla
     if (this.lookTarget && !this.cinematic) { const tp = this.lookTarget.h.headPos, e = this.player.camera().pos; const yaw = Math.atan2(tp[0] - e[0], -(tp[2] - e[2])), pitch = Math.atan2(tp[1] - e[1], Math.hypot(tp[0] - e[0], tp[2] - e[2])); this.player.yaw = dampAngle(this.player.yaw, yaw, 4, real); this.player.pitch = damp(this.player.pitch, clamp(pitch, -0.6, 0.6), 4, real); }
     // interacción
@@ -341,13 +369,19 @@ export class Game {
     p.h.draw(r, this.U);
     for (const a of [...this.npcs, ...this.zombies]) { if (a.removed) continue; const d = distXZ(a.pos, cam.pos); if (d > 90) continue; a.h.draw(r, this.U, d < 14 ? 0 : d < 40 ? 1 : 2); }
     if (this.props.box) this.drawBox(r);
+    this.traffic.draw(r, this.U, env.night, this.time); for (const d of this.dogs) if (distXZ(d.pos, cam.pos) < 60) d.draw(r, this.U); for (const t of this.trains) t.draw(r);
+    for (const e of this.effects) e.draw(r, this.U);
+    for (const k in this.props) if (this.props[k].draw) this.props[k].draw(r, this.U, this);
     const mk = this.marker && !third && this.director.resolve(this.marker.target);
     if (mk) { const M = m4.create(), b = Math.sin(this.time * 3) * 0.12; M[12] = mk[0]; M[13] = mk[1] + (this.marker.target.h ? 2.55 : 1.6) + b; M[14] = mk[2]; m4.rotY(M, M, this.time * 2); m4.rotZ(M, M, Math.PI / 4); m4.scale(M, M, 0.16, 0.16, 0.05); r.draw(this.U.box, M, [1, 0.82, 0.1], 1.4, false); }
     this.world.drawBulbs(r, this.U.box, cam.pos, env.night, this.time_.t);
     this.fx.draw(r, this.U);
     if (!third && this.mode !== 'menu') p.drawViewmodel(r, this.U);
-    r.render(cam, env, this.world.activeLights(cam.pos, env.night, this.time_.t), p.pos);
+    let lights = this.world.activeLights(cam.pos, env.night, this.time_.t);
+    const extra = [...this.traffic.lights(), ...this.effects.flatMap((e) => (e.lights ? e.lights() : []))]; if (extra.length) lights = [...extra, ...lights].slice(0, 16);
+    r.render(cam, env, lights, p.pos);
   }
+  cinematicBlur(px) { this.canvas.style.transition = 'filter 1.2s'; this.canvas.style.filter = px > 0 ? `blur(${px}px)` : ''; }
   drawBox(r) {
     const b = this.props.box, M = m4.create(); M[12] = b.pos[0]; M[13] = b.pos[1] + 0.25; M[14] = b.pos[2]; m4.scale(M, M, 0.8, 0.5, 0.55); r.draw(this.U.box, M, [0.55, 0.4, 0.25]);
     const L = m4.create(); L[12] = b.pos[0]; L[13] = b.pos[1] + 0.52; L[14] = b.pos[2] + (b.open ? 0.4 : 0); if (b.open) m4.rotX(L, L, -1.2); m4.scale(L, L, 0.82, 0.05, 0.57); r.draw(this.U.box, L, [0.5, 0.36, 0.22]);

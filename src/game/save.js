@@ -2,7 +2,8 @@
 // Cada guardado lleva suma de verificación y se conserva la versión anterior como copia de seguridad.
 const DB = 'boxing-gava', STORE = 'saves', VERSION = 1;
 export const SLOTS = ['slot1', 'slot2', 'slot3', 'auto', 'quick'];
-export const SLOT_NAMES = { slot1: 'Ranura 1', slot2: 'Ranura 2', slot3: 'Ranura 3', auto: 'Autoguardado', quick: 'Guardado rápido' };
+export const ALL_SLOTS = [...SLOTS, 'prologo'];
+export const SLOT_NAMES = { slot1: 'Ranura 1', slot2: 'Ranura 2', slot3: 'Ranura 3', auto: 'Autoguardado', quick: 'Guardado rápido', prologo: 'Prólogo (repetición)' };
 
 function checksum(str) { let h = 0x811c9dc5; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0).toString(16); }
 

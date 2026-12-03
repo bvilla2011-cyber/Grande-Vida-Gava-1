@@ -1,6 +1,6 @@
 # Guion de voces — BOXING: Las calles de Gavà
 
-Generado automáticamente con `node tools/gen-voices.mjs`. 144 frases.
+Generado automáticamente con `node tools/gen-voices.mjs`. 203 frases.
 
 Mientras no exista el archivo, el juego reproduce un **murmullo sintetizado distinto para cada personaje** (tono, ritmo, timbre y formantes propios; cada vecino tiene el suyo).
 
@@ -17,6 +17,91 @@ Mientras no exista el archivo, el juego reproduce un **murmullo sintetizado dist
 El juego solo intenta cargar los archivos que aparecen en el manifiesto, así no hay errores 404 en consola.
 
 Las frases de vecinos (`civilians/`) se comparten entre todos los civiles; si quieres variedad, más adelante se pueden duplicar por voz (hombre/mujer/mayor).
+
+## Madre — `assets/audio/voices/madre/`
+
+| Archivo | Frase | Emoción | Contexto |
+|---|---|---|---|
+| `p0_casa_01.mp3` | ¡Alex! ¡Son y diez! ¡Que vas a llegar tarde otra vez! | gritando desde la cocina | Prólogo · Despertar |
+| `p0_casa_04.mp3` | Tienes el desayuno en la mesa. Y no te lo comas de pie. | cariñosa, con prisa | Prólogo · Cocina |
+| `p0_casa_05.mp3` | Cada día están peor las noticias. | resignada, cambiando de canal | Prólogo · Noticias (mamá) |
+| `p0_casa_06.mp3` | Alex, acuérdate de volver pronto, que hoy comemos todos juntos. | cálida | Prólogo · Despedida |
+| `p0_evac_03.mp3` | Alex… cariño… estamos en… | con interferencias, angustiada | Prólogo · Última llamada |
+
+## Alex — `assets/audio/voices/alex/`
+
+| Archivo | Frase | Emoción | Contexto |
+|---|---|---|---|
+| `p0_casa_02.mp3` | ¡Que ya estoy despierto! | adormilado, gritando | Prólogo · Despertar |
+| `p0_casa_03.mp3` | Cinco minutos más y me levanto… | en voz baja | Prólogo · Despertar |
+| `p0_casa_07.mp3` | Vale, luego nos vemos. | despreocupado | Prólogo · Despedida |
+| `p0_joel_02.mp3` | Acabo de salir de casa. | normal | Prólogo · Llamada de Joel |
+| `p0_joel_04.mp3` | ¿Qué examen? | alarmado | Prólogo · Llamada de Joel |
+| `p0_joel_06.mp3` | Me cago en la puta. | agobiado | Prólogo · Llamada de Joel |
+| `p0_joel_08.mp3` | Jajaja… Voy, voy. | riéndose | Prólogo · Llamada de Joel |
+| `p0_crash_02.mp3` | ¿Qué… qué coño acaba de pasar? | aturdido | Prólogo · Tras el impacto |
+| `p0_caos_01.mp3` | Vamos, mamá, cógelo… | angustiado | Prólogo · Llamada a mamá |
+| `p0_caos_03.mp3` | ¿Pero qué le pasa a ese tío? | horrorizado | Prólogo · Primer infectado |
+| `p0_tarde_01.mp3` | ¿Mamá? | inquieto | Prólogo · Casa vacía |
+| `p0_tarde_02.mp3` | ¿Hay alguien? | con miedo | Prólogo · Casa vacía |
+| `p0_evac_01.mp3` | ¡Esperad! ¡Eh! ¡Esperad! | gritando, corriendo | Prólogo · El convoy |
+| `p0_evac_02.mp3` | ¡Mamá! ¿Dónde estás? Estoy en la estación. | desesperado | Prólogo · Última llamada |
+| `p0_evac_04.mp3` | ¿Mamá? ¿Me escuchas? | roto | Prólogo · Última llamada |
+| `p0_gr_03.mp3` | Mi familia estaba en ese convoy. Tengo que encontrarla. | a punto de llorar | Prólogo · Gratrock |
+| `p0_gr_05.mp3` | Pero tengo que ir a buscarlos. | insistente | Prólogo · Gratrock |
+| `p0_fin_01.mp3` | ¿Tú crees que estarán bien? | en voz baja, sobre negro | Prólogo · Final |
+
+## Presentador (TV) — `assets/audio/voices/presentador/`
+
+| Archivo | Frase | Emoción | Contexto |
+|---|---|---|---|
+| `p0_tv_01.mp3` | Las autoridades sanitarias investigan varios incidentes registrados durante la madrugada en distintos hospitales del área metropolitana de Barcelona. | informativo, neutro | Prólogo · Noticias |
+| `p0_tv_02.mp3` | Protección Civil pide a la población de Gavà, Viladecans y Castelldefels que se dirija a los puntos de evacuación. Repetimos: diríjanse a los puntos de evacuación. | urgente | Prólogo · Alerta en la tele |
+
+## Joel — `assets/audio/voices/joel/`
+
+| Archivo | Frase | Emoción | Contexto |
+|---|---|---|---|
+| `p0_joel_01.mp3` | ¿Dónde estás, loco? | risueño | Prólogo · Llamada de Joel |
+| `p0_joel_03.mp3` | ¿Has estudiado para el examen? | pícaro | Prólogo · Llamada de Joel |
+| `p0_joel_05.mp3` | El de hoy, subnormal. | burlón | Prólogo · Llamada de Joel |
+| `p0_joel_07.mp3` | ¡Jajaja! Corre, anda. | riéndose | Prólogo · Llamada de Joel |
+
+## Vecino — `assets/audio/voices/vecino/`
+
+| Archivo | Frase | Emoción | Contexto |
+|---|---|---|---|
+| `p0_arg_01.mp3` | ¡Que me devuelvas lo que me debes! | lejano, enfadado | Prólogo · Discusión en la calle |
+| `p0_sky_01.mp3` | ¿Pero qué coño es eso? | asustado, mirando al cielo | Prólogo · El avión |
+
+## Vecina — `assets/audio/voices/vecina/`
+
+| Archivo | Frase | Emoción | Contexto |
+|---|---|---|---|
+| `p0_arg_02.mp3` | ¡Que no tengo nada, déjame en paz! | lejano, gritando | Prólogo · Discusión en la calle |
+| `p0_sky_02.mp3` | ¡Mira el avión! | gritando | Prólogo · El avión |
+
+## Desconocido — `assets/audio/voices/desconocido/`
+
+| Archivo | Frase | Emoción | Contexto |
+|---|---|---|---|
+| `p0_crash_01.mp3` | ¡Eh! ¡Chaval! ¿Me escuchas? | preocupado, amortiguado | Prólogo · Desconocido |
+
+## Mujer — `assets/audio/voices/mujer/`
+
+| Archivo | Frase | Emoción | Contexto |
+|---|---|---|---|
+| `p0_caos_02.mp3` | ¿Señor? ¿Se encuentra bien? | preocupada | Prólogo · Primer infectado |
+
+## Gratrock — `assets/audio/voices/gratrock26/`
+
+| Archivo | Frase | Emoción | Contexto |
+|---|---|---|---|
+| `p0_gr_01.mp3` | ¡Alex! | llamándolo entre la gente | Prólogo · Gratrock |
+| `p0_gr_02.mp3` | ¿Qué haces aquí solo? | serio | Prólogo · Gratrock |
+| `p0_gr_04.mp3` | Ahora mismo no puedes hacer nada aquí. | contenido, mirando la vía | Prólogo · Gratrock |
+| `p0_gr_06.mp3` | Escúchame. Vente conmigo. Te prometo que vamos a encontrarlos. | firme, tranquilizador | Prólogo · Gratrock |
+| `p0_fin_02.mp3` | Sí, Alex. Seguro. | tras una pausa | Prólogo · Final |
 
 ## Salex — `assets/audio/voices/salex/`
 
@@ -191,4 +276,23 @@ Las frases de vecinos (`civilians/`) se comparten entre todos los civiles; si qu
 | `fear_02.mp3` | No le mires, no le mires. | en voz baja, con miedo | Vecinos · fear |
 | `recovered_01.mp3` | Ay, mi cabeza… | aturdido | Vecinos · recovered |
 | `recovered_02.mp3` | Me cago en… ¿qué ha pasado? | aturdido | Vecinos · recovered |
+| `panicLines_01.mp3` | ¡Mi hija está en el cole! | pánico | Vecinos · panicLines |
+| `panicLines_02.mp3` | ¡No hay cobertura! | pánico | Vecinos · panicLines |
+| `panicLines_03.mp3` | ¿Dónde está la ambulancia? | pánico | Vecinos · panicLines |
+| `panicLines_04.mp3` | ¡Ha caído en las casas de Joan Carles! | pánico | Vecinos · panicLines |
+| `panicLines_05.mp3` | ¡Dios mío, Dios mío! | pánico | Vecinos · panicLines |
+| `panicLines_06.mp3` | ¡Paco! ¡Paco, contesta! | pánico | Vecinos · panicLines |
+| `morning_01.mp3` | Bon dia. | cotidiano, tranquilo | Vecinos · morning |
+| `morning_02.mp3` | Un cortado, cuando puedas. | cotidiano, tranquilo | Vecinos · morning |
+| `morning_03.mp3` | ¿Has visto el partido de ayer? | cotidiano, tranquilo | Vecinos · morning |
+| `morning_04.mp3` | Qué frío hace hoy, ¿eh? | cotidiano, tranquilo | Vecinos · morning |
+| `morning_05.mp3` | Corre, que pierdes el bus. | cotidiano, tranquilo | Vecinos · morning |
+| `morning_06.mp3` | Hoy hay mercado en la plaza. | cotidiano, tranquilo | Vecinos · morning |
+| `phoneNews_01.mp3` | ¿Has visto lo de los hospitales? | preocupado, comentando | Vecinos · phoneNews |
+| `phoneNews_02.mp3` | Dicen que en Bellvitge ha pasado algo raro. | preocupado, comentando | Vecinos · phoneNews |
+| `phoneNews_03.mp3` | Mi cuñada es enfermera y no le dejan salir. | preocupado, comentando | Vecinos · phoneNews |
+| `skyLook_01.mp3` | ¿Pero qué coño es eso? | incrédulo, mirando al cielo | Vecinos · skyLook |
+| `skyLook_02.mp3` | ¡Mira el avión! | incrédulo, mirando al cielo | Vecinos · skyLook |
+| `skyLook_03.mp3` | ¡Va muy bajo! | incrédulo, mirando al cielo | Vecinos · skyLook |
+| `skyLook_04.mp3` | ¡Que se cae, que se cae! | incrédulo, mirando al cielo | Vecinos · skyLook |
 

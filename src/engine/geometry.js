@@ -75,6 +75,17 @@ export class Builder {
       this.i.push(a, a + 1, b, b, a + 1, b + 1);
     }
   }
+  // añade otra geometría transformada por una matriz 4x4 (column-major)
+  appendT(other, M) {
+    const off = this.vertexCount, v = other.v;
+    for (let i = 0; i < v.length; i += STRIDE) {
+      const x = v[i], y = v[i + 1], z = v[i + 2], nx = v[i + 3], ny = v[i + 4], nz = v[i + 5];
+      const p = [M[0] * x + M[4] * y + M[8] * z + M[12], M[1] * x + M[5] * y + M[9] * z + M[13], M[2] * x + M[6] * y + M[10] * z + M[14]];
+      let n = [M[0] * nx + M[4] * ny + M[8] * nz, M[1] * nx + M[5] * ny + M[9] * nz, M[2] * nx + M[6] * ny + M[10] * nz]; const l = Math.hypot(...n) || 1; n = n.map((q) => q / l);
+      this.vert(p, n, [v[i + 6], v[i + 7], v[i + 8]], [v[i + 10], v[i + 11]], v[i + 12], v[i + 9]);
+    }
+    for (const x of other.i) this.i.push(x + off);
+  }
   append(other) {
     const off = this.vertexCount; for (const x of other.v) this.v.push(x); for (const x of other.i) this.i.push(x + off);
     for (let k = 0; k < 3; k++) { this.min[k] = Math.min(this.min[k], other.min[k]); this.max[k] = Math.max(this.max[k], other.max[k]); }

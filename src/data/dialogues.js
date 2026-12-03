@@ -2,7 +2,9 @@
 // Archivo de voz esperado: assets/audio/voices/<who>/<id>.mp3
 export const SPEAKERS = {
   salex: { name: 'Salex', color: '#7fd1ff' }, gratrock: { name: 'Gratrock', color: '#ff8a5c' }, potri: { name: 'Potri', color: '#9be36b' },
-  gollais: { name: 'Gollais', color: '#ffd84a' }, dependiente: { name: 'Dependiente', color: '#d0b3ff' }, matón: { name: 'Matón', color: '#c9c9c9' },
+  gollais: { name: 'Gollais', color: '#ffd84a' }, alex: { name: 'Alex', color: '#7fd1ff' }, madre: { name: 'Madre', color: '#ffb3c8' },
+  presentador: { name: 'Presentador (TV)', color: '#cfcfcf' }, joel: { name: 'Joel', color: '#9be36b' }, desconocido: { name: 'Desconocido', color: '#e0c890' },
+  mujer: { name: 'Mujer', color: '#e0c890' }, vecino: { name: 'Vecino', color: '#d0d0d0' }, vecina: { name: 'Vecina', color: '#d0d0d0' }, gratrock26: { name: 'Gratrock', color: '#ff8a5c' }, dependiente: { name: 'Dependiente', color: '#d0b3ff' }, matón: { name: 'Matón', color: '#c9c9c9' },
 };
 const L = (id, who, text, emo = 'neutral') => ({ id, who, text, emo });
 
@@ -113,6 +115,29 @@ export const M2 = {
   ],
   outro: [L('m2_out_01', 'salex', 'Esto no se queda así.', 'decidido')],
 };
+
+// ---------- PRÓLOGO · El último día normal (3 de diciembre de 2026) ----------
+export const P0 = {
+  wake: [L('p0_casa_01', 'madre', '¡Alex! ¡Son y diez! ¡Que vas a llegar tarde otra vez!', 'gritando desde la cocina'), L('p0_casa_02', 'alex', '¡Que ya estoy despierto!', 'adormilado, gritando'), L('p0_casa_03', 'alex', 'Cinco minutos más y me levanto…', 'en voz baja')],
+  kitchen: [L('p0_casa_04', 'madre', 'Tienes el desayuno en la mesa. Y no te lo comas de pie.', 'cariñosa, con prisa')],
+  tv: [L('p0_tv_01', 'presentador', 'Las autoridades sanitarias investigan varios incidentes registrados durante la madrugada en distintos hospitales del área metropolitana de Barcelona.', 'informativo, neutro')],
+  tvMom: [L('p0_casa_05', 'madre', 'Cada día están peor las noticias.', 'resignada, cambiando de canal')],
+  bye: [L('p0_casa_06', 'madre', 'Alex, acuérdate de volver pronto, que hoy comemos todos juntos.', 'cálida'), L('p0_casa_07', 'alex', 'Vale, luego nos vemos.', 'despreocupado')],
+  call: [L('p0_joel_01', 'joel', '¿Dónde estás, loco?', 'risueño'), L('p0_joel_02', 'alex', 'Acabo de salir de casa.', 'normal'), L('p0_joel_03', 'joel', '¿Has estudiado para el examen?', 'pícaro'), L('p0_joel_04', 'alex', '¿Qué examen?', 'alarmado'), L('p0_joel_05', 'joel', 'El de hoy, subnormal.', 'burlón'), L('p0_joel_06', 'alex', 'Me cago en la puta.', 'agobiado'), L('p0_joel_07', 'joel', '¡Jajaja! Corre, anda.', 'riéndose'), L('p0_joel_08', 'alex', 'Jajaja… Voy, voy.', 'riéndose')],
+  argue: [L('p0_arg_01', 'vecino', '¡Que me devuelvas lo que me debes!', 'lejano, enfadado'), L('p0_arg_02', 'vecina', '¡Que no tengo nada, déjame en paz!', 'lejano, gritando')],
+  sky: [L('p0_sky_01', 'vecino', '¿Pero qué coño es eso?', 'asustado, mirando al cielo'), L('p0_sky_02', 'vecina', '¡Mira el avión!', 'gritando')],
+  stranger: [L('p0_crash_01', 'desconocido', '¡Eh! ¡Chaval! ¿Me escuchas?', 'preocupado, amortiguado')],
+  afterCrash: [L('p0_crash_02', 'alex', '¿Qué… qué coño acaba de pasar?', 'aturdido')],
+  callMom: [L('p0_caos_01', 'alex', 'Vamos, mamá, cógelo…', 'angustiado')],
+  infected: [L('p0_caos_02', 'mujer', '¿Señor? ¿Se encuentra bien?', 'preocupada'), L('p0_caos_03', 'alex', '¿Pero qué le pasa a ese tío?', 'horrorizado')],
+  home: [L('p0_tarde_01', 'alex', '¿Mamá?', 'inquieto'), L('p0_tarde_02', 'alex', '¿Hay alguien?', 'con miedo')],
+  tvAlert: [L('p0_tv_02', 'presentador', 'Protección Civil pide a la población de Gavà, Viladecans y Castelldefels que se dirija a los puntos de evacuación. Repetimos: diríjanse a los puntos de evacuación.', 'urgente')],
+  wait: [L('p0_evac_01', 'alex', '¡Esperad! ¡Eh! ¡Esperad!', 'gritando, corriendo')],
+  momCall: [L('p0_evac_02', 'alex', '¡Mamá! ¿Dónde estás? Estoy en la estación.', 'desesperado'), L('p0_evac_03', 'madre', 'Alex… cariño… estamos en…', 'con interferencias, angustiada'), L('p0_evac_04', 'alex', '¿Mamá? ¿Me escuchas?', 'roto')],
+  gratrock: [L('p0_gr_01', 'gratrock26', '¡Alex!', 'llamándolo entre la gente'), L('p0_gr_02', 'gratrock26', '¿Qué haces aquí solo?', 'serio'), L('p0_gr_03', 'alex', 'Mi familia estaba en ese convoy. Tengo que encontrarla.', 'a punto de llorar'), L('p0_gr_04', 'gratrock26', 'Ahora mismo no puedes hacer nada aquí.', 'contenido, mirando la vía'), L('p0_gr_05', 'alex', 'Pero tengo que ir a buscarlos.', 'insistente'), L('p0_gr_06', 'gratrock26', 'Escúchame. Vente conmigo. Te prometo que vamos a encontrarlos.', 'firme, tranquilizador')],
+  ending: [L('p0_fin_01', 'alex', '¿Tú crees que estarán bien?', 'en voz baja, sobre negro'), L('p0_fin_02', 'gratrock26', 'Sí, Alex. Seguro.', 'tras una pausa')],
+};
+export const NOTE_TEXT = 'Alex, nos están evacuando hacia la estación. Ven en cuanto puedas. Te estamos esperando. Te queremos.';
 
 // Comentarios de Gratrock en exploración libre según el estado de la historia
 export const GRATROCK_IDLE = {

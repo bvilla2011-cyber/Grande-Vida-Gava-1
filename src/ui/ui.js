@@ -54,7 +54,7 @@ export class UI {
   }
   phone(p) {
     const el = $('#phone', this.root); if (!p) { el.className = ''; el.innerHTML = ''; return; }
-    el.className = 'show' + (p.ringing ? ' ring' : ''); el.innerHTML = `<div class="ph-scr"><div class="ph-t">${p.ringing ? 'Llamada entrante' : 'En llamada'}</div><div class="ph-n">${esc(p.name)}</div><div class="ph-i">${p.ringing ? '📞' : '🔊'}</div></div>`;
+    el.className = 'show' + (p.ringing ? ' ring' : ''); el.innerHTML = `<div class="ph-scr"><div class="ph-t">${p.status ? esc(p.status) : p.ringing ? 'Llamada entrante' : 'En llamada'}</div><div class="ph-n">${esc(p.name)}</div><div class="ph-i">${p.ringing ? '📞' : '🔊'}</div></div>`;
   }
   letterbox(v) { this.root.classList.toggle('cine', v); }
   skipHint(v) { let el = $('#skiphint', this.root); if (!el) { el = h('<div id="skiphint">Espacio · saltar cinemática</div>'); this.root.append(el); } el.style.display = v ? 'block' : 'none'; }
@@ -67,12 +67,16 @@ export class UI {
   }
   docs(v) {
     this.docsOpen = v; if (!v) { this.closeOverlay(); return; }
-    this.openOverlay(`<div class="docs"><div class="paper list"><h3>COMBOI 3 · GAVÀ — EVACUATS 21/03/2031</h3><ol>
+    this.openOverlay(`<div class="docs"><div class="paper list"><h3>COMBOI 3 · GAVÀ — EVACUATS 03/12/2026</h3><ol>
       <li>Martí Puig, Joan — 54</li><li>Sánchez Ruiz, Carmen — 47</li><li>El Idrissi, Yasmina — 31</li><li><mark>Carpio Molina, Antonio — 49</mark></li><li><mark>Gil Ortega, Rosa — 46</mark></li><li>Ferrer Bosch, Pau — 12</li><li>Romero Vidal, Lucía — 68</li><li>…</li></ol>
       <p class="stamp">REVISAT · G.</p></div>
-      <div class="paper photo"><div class="pic"><span></span><span></span><span class="kid"></span></div><p>Rambla, 2029. «Per l'Alex, que mai deixi de lluitar.»</p></div></div>
+      <div class="paper photo"><div class="pic"><span></span><span></span><span class="kid"></span></div><p>Rambla, 2025. «Per l'Alex, que mai deixi de lluitar.»</p></div></div>
       <button class="btn" data-a="close">Guardar en la memoria (continuar)</button>`, { cls: 'docs-ov', onAction: (a) => a === 'close' && this.docs(false), modal: true });
   }
+  note(text) { this.noteOpen = true; this.openOverlay(`<div class="docs"><div class="paper note"><p>${esc(text)}</p><p class="sig">— Mamá</p></div></div><button class="btn" data-a="close">Guardar la nota</button>`, { cls: 'docs-ov', modal: true, onAction: () => { this.noteOpen = false; this.closeOverlay(); this.g.input.lock(); } }); }
+  photo() { this.openOverlay(`<div class="docs"><div class="paper photo big"><div class="pic"><span></span><span></span><span class="kid"></span></div><p>Rambla, 2025. Los tres.</p></div></div>`, { cls: 'docs-ov photo-ov', modal: true }); }
+  alertBanner(title, text) { let el = $('#esalert', this.root); if (!el) { el = h('<div id="esalert"></div>'); this.root.append(el); } el.innerHTML = `<b>${esc(title)}</b><span>${esc(text)}</span>`; el.className = 'show'; clearTimeout(this.alertT); this.alertT = setTimeout(() => (el.className = ''), 2600); }
+  whiteFlash(dur = 0.4) { const f = $('#fade', this.root); f.style.transition = 'none'; f.style.background = '#fff'; f.style.opacity = 0.95; requestAnimationFrame(() => { f.style.transition = `opacity ${dur * 3}s`; f.style.opacity = 0; setTimeout(() => (f.style.background = '#000'), dur * 3000 + 50); }); }
   choiceOpen(title, options) {
     this.openOverlay(`<div class="choice"><h2>${esc(title)}</h2>${options.map((o) => `<button class="btn big" data-a="${o.key}">${esc(o.label)}${o.hint ? `<small>${esc(o.hint)}</small>` : ''}</button>`).join('')}</div>`,
       { modal: true, onAction: (a) => this.onChoice && this.onChoice(a) });
@@ -142,7 +146,7 @@ export class UI {
       <div class="logo"><div class="l1">BOXING</div><div class="l2">LAS CALLES DE GAVÀ</div></div>
       <div class="items">
         ${hasSave ? '<button class="mi" data-a="continue">Continuar</button>' : ''}
-        <button class="mi" data-a="new">Nueva partida</button><button class="mi" data-a="load">Cargar partida</button>
+        <button class="mi" data-a="new">Nueva partida</button>${hasSave ? '<button class="mi" data-a="prologue">Repetir prólogo</button>' : ''}<button class="mi" data-a="load">Cargar partida</button>
         <button class="mi" data-a="settings">Ajustes</button><button class="mi" data-a="credits">Créditos</button><button class="mi" data-a="quit">Salir</button>
       </div><div class="foot">«En Gavà ya no manda la ley. Manda el que queda de pie».</div></div>`, { cls: 'main', onAction: (a) => this.g.menuAction(a) });
   }
@@ -208,7 +212,7 @@ export class UI {
   }
   stats() {
     const g = this.g, P = g.prog, pl = g.player;
-    this.openOverlay(`<div class="stats"><h2>Salex <small>Alex Carpio · 24 años · Nivel ${P.level}</small></h2>
+    this.openOverlay(`<div class="stats"><h2>Salex <small>Alex Carpio · 21 años · Nivel ${P.level}</small></h2>
       <div class="xpbar"><div style="width:${(P.xp / P.need()) * 100}%"></div><span>${P.xp} / ${P.need()} XP</span></div>
       <div class="cols"><div><h4>Atributos <small>${P.points} puntos</small></h4>
       ${Object.keys(ATTRS).map((k) => `<div class="attr"><span>${k[0].toUpperCase() + k.slice(1)}<small>${ATTRS[k]}</small></span><div class="pips">${'<i class="on"></i>'.repeat(P.attr[k])}${'<i></i>'.repeat(10 - P.attr[k])}</div><button class="btn sm" data-a="raise:${k}" ${P.points ? '' : 'disabled'}>+</button></div>`).join('')}
@@ -231,7 +235,7 @@ export class UI {
   }
   map() {
     const g = this.g;
-    this.openOverlay(`<div class="bigmap"><h2>Gavà <small>Reinterpretación ficticia · 2037</small></h2><canvas width="960" height="1100"></canvas><div class="legend"><span class="lg y">● Objetivo</span><span class="lg">G Gimnasio</span><span class="lg">€ El Paki</span><span class="lg">H Casa</span><span class="lg">R Estació</span></div><button class="btn" data-a="back">Cerrar (M)</button></div>`, { cls: 'mapov', onAction: () => g.closeMenus() });
+    this.openOverlay(`<div class="bigmap"><h2>Gavà <small>Reinterpretación ficticia · ${this.g.era === '2032' ? '2032' : '2026'}</small></h2><canvas width="960" height="1100"></canvas><div class="legend"><span class="lg y">● Objetivo</span><span class="lg">G Gimnasio</span><span class="lg">€ El Paki</span><span class="lg">H Casa</span><span class="lg">R Estació</span></div><button class="btn" data-a="back">Cerrar (M)</button></div>`, { cls: 'mapov', onAction: () => g.closeMenus() });
     const cv = $('.bigmap canvas', this.root), c = cv.getContext('2d'), k = Math.min(cv.width / this.mapCanvas.width, cv.height / this.mapCanvas.height);
     c.fillStyle = '#16181a'; c.fillRect(0, 0, cv.width, cv.height); c.drawImage(this.mapCanvas, 0, 0, this.mapCanvas.width * k, this.mapCanvas.height * k);
     const T = (x, z) => [(x - BOUNDS.x0) * PX * k, (z - BOUNDS.z0) * PX * k];

@@ -22,12 +22,18 @@ export class MissionManager {
   }
   complete(def) {
     const g = this.g; this.done.add(def.id); this.active = null; g.flags[def.id + 'DoneAt'] = g.time;
+    if (def.noComplete) {
+      g.ui.clearObjective(); g.marker = null;
+      if (g.replayPrologue) { g.replayPrologue = false; g.saves.remove('prologo').catch(() => {}).then(() => { g.mode = 'menu'; g.ui.mainMenu(true); g.ui.notify('Prólogo completado. Tu campaña sigue intacta.'); }); return; }
+      if (def.next) { this.start(def.next, 0); g.autosave(); }
+      return;
+    }
     g.director.reward(def.reward); g.ui.missionComplete(def.title, def.reward); g.audio.ui('complete'); g.ui.clearObjective(); g.marker = null;
     g.audio.music('explore'); setTimeout(() => g.autosave(), 1500);
   }
   update() {
     if (this.active || this.g.mode !== 'playing') return;
-    for (const id of ORDER) { if (this.done.has(id)) continue; const t = MISSIONS[id].trigger; if (t && t(this.g)) this.start(id); break; }
+    for (const id of ORDER) { if (this.done.has(id)) continue; const t = MISSIONS[id].trigger; if (!t) continue; if (t(this.g)) this.start(id); break; }
   }
   abort() { this.run++; this.active = null; this.g.director.abortAll(); }
   toJSON() { return { active: this.active, done: [...this.done] }; }

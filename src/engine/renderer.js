@@ -2,14 +2,19 @@
 // niebla con dispersión, farolas nocturnas, ventanas que se encienden y tonemapping ACES.
 import { m4, frustumPlanes, sphereInFrustum } from './math.js';
 import { STRIDE } from './geometry.js';
-import { buildTextureArray } from './textures.js';
+import { buildTextureArray, L as TL } from './textures.js';
+import { buildCharTextures } from './chartex.js';
 
 const MAX_LIGHTS = 16;
 
 const COMMON = /* glsl */`
 vec3 aces(vec3 x){ const float a=2.51,b=0.03,c=2.43,d=0.59,e=0.14; return clamp((x*(a*x+b))/(x*(c*x+d)+e),0.0,1.0); }
+uniform vec4 uGradeC; uniform vec3 uTintC; uniform float uBlur;
 vec3 finish(vec3 c, float exposure, vec2 fc, vec2 res){
   c = aces(c*exposure);
+  float lum = dot(c, vec3(0.299,0.587,0.114));
+  c = mix(vec3(lum), c, uGradeC.x) * uTintC;
+  c = (c - 0.5) * uGradeC.y + 0.5 + uGradeC.z;
   c = pow(c, vec3(1.0/2.2));
   vec2 q = fc/res - 0.5; c *= 1.0 - dot(q,q)*0.55; // viñeta
   return c;
@@ -22,11 +27,11 @@ float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
 const VS = /* glsl */`#version 300 es
 layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNrm; layout(location=2) in vec4 aCol;
 layout(location=3) in vec2 aUv; layout(location=4) in float aLayer;
-uniform mat4 uModel, uVP, uLightVP;
+uniform mat4 uModel, uVP, uLightVP; uniform float uLayer;
 out vec3 vWorld; out vec3 vNrm; out vec4 vCol; out vec2 vUv; flat out float vLayer; out vec4 vShadow;
 void main(){
   vec4 w = uModel * vec4(aPos,1.0);
-  vWorld = w.xyz; vNrm = mat3(uModel) * aNrm; vCol = aCol; vUv = aUv; vLayer = aLayer;
+  vWorld = w.xyz; vNrm = mat3(uModel) * aNrm; vCol = aCol; vUv = aUv; vLayer = uLayer >= 0.0 ? uLayer : aLayer;
   vShadow = uLightVP * w;
   gl_Position = uVP * w;
 }`;
@@ -34,7 +39,7 @@ void main(){
 const FS = /* glsl */`#version 300 es
 precision highp float; precision highp sampler2DArray; precision highp sampler2DShadow;
 in vec3 vWorld; in vec3 vNrm; in vec4 vCol; in vec2 vUv; flat in float vLayer; in vec4 vShadow;
-uniform sampler2DArray uTex; uniform sampler2DShadow uShadow;
+uniform sampler2DArray uTex, uTexC; uniform sampler2DShadow uShadow; uniform vec4 uGrade; uniform float uFlash;
 uniform vec3 uSunDir, uSunCol, uSkyCol, uGroundCol, uFogCol, uCam, uTint, uHorizon;
 uniform float uFogDen, uNight, uEmissive, uShadowOn, uExposure, uShadowTexel, uWet;
 uniform vec4 uLights[${MAX_LIGHTS}]; uniform vec3 uLightCols[${MAX_LIGHTS}]; uniform int uNumLights;
@@ -51,20 +56,22 @@ float shadowAt(vec3 n){
   return s/9.0;
 }
 void main(){
-  vec4 tx = texture(uTex, vec3(vUv.x, -vUv.y, vLayer));
+  vec4 tx = vLayer >= 100.0 ? texture(uTexC, vec3(vUv.x, -vUv.y, vLayer - 100.0)) : texture(uTex, vec3(vUv.x, -vUv.y, vLayer));
   vec3 albedo = tx.rgb * pow(vCol.rgb, vec3(2.2)) * pow(uTint, vec3(2.2));
   float ao = vCol.a;
   vec3 n = normalize(vNrm); if(!gl_FrontFacing) n = -n;
   vec3 v = normalize(uCam - vWorld);
-  float ndl = max(dot(n, uSunDir), 0.0);
+  bool chr = vLayer >= 100.0;
+  float ndl = chr ? clamp((dot(n, uSunDir) + 0.25) / 1.25, 0.0, 1.0) : max(dot(n, uSunDir), 0.0);
   float sh = shadowAt(n);
   vec3 hemi = mix(uGroundCol, uSkyCol, n.y*0.5+0.5);
   vec3 col = albedo * (uSunCol * ndl * sh + hemi * ao);
   vec3 h = normalize(uSunDir + v);
-  float gloss = mix(18.0, 60.0, uWet);
-  col += uSunCol * pow(max(dot(n,h),0.0), gloss) * (0.06 + uWet*0.25) * sh * ndl;
+  float gloss = mix(chr ? 8.0 : 18.0, 60.0, uWet);
+  col += uSunCol * pow(max(dot(n,h),0.0), gloss) * ((chr ? 0.012 : 0.06) + uWet*0.25) * sh * ndl;
+  if (chr) col += (albedo * 0.6 + 0.02) * hemi * pow(1.0 - max(dot(n, v), 0.0), 3.0) * 0.55; // brillo de tela en el contorno
   // cristales: reflejo del cielo + luces interiores por la noche
-  if (tx.a < 0.5) {
+  if (tx.a < 0.5 && vLayer < 100.0) {
     vec3 r = reflect(-v, n);
     float fres = 0.08 + 0.92*pow(1.0-max(dot(n,v),0.0),5.0);
     vec3 refl = mix(uHorizon*0.7, uSkyCol*1.4, clamp(r.y*1.5+0.3,0.0,1.0));
@@ -72,7 +79,7 @@ void main(){
     vec2 cell = floor(vUv) + floor(vWorld.xz/23.0)*7.0;
     float lit = step(0.62, hash12(cell));
     float flick = 0.85 + 0.15*sin(hash12(cell+3.1)*50.0 + vWorld.y);
-    col += vec3(1.0,0.62,0.32) * 1.6 * lit * uNight * flick;
+    col += vec3(1.0,0.62,0.32) * 1.6 * lit * uNight * flick * (abs(vLayer - ${TL.GLASS}.0) < 0.5 ? 0.0 : 1.0);
   }
   // farolas, generadores y fuegos
   for(int i=0;i<${MAX_LIGHTS};i++){
@@ -148,7 +155,8 @@ export class Renderer {
     if (!gl) throw new Error('Tu navegador no soporta WebGL2.');
     this.gl = gl;
     this.main = compile(gl, VS, FS); this.sky = compile(gl, SKY_VS, SKY_FS); this.depth = compile(gl, DEPTH_VS, DEPTH_FS);
-    this.tex = buildTextureArray(gl);
+    this.tex = buildTextureArray(gl); this.texC = buildCharTextures(gl);
+    this.grade = { sat: 1, contrast: 1, bright: 0, tint: [1, 1, 1], blur: 0 };
     this.skyVao = gl.createVertexArray();
     this.queue = []; this.vmQueue = []; this.static = [];
     this.view = m4.create(); this.proj = m4.create(); this.vp = m4.create(); this.lightVP = m4.create(); this.invVP = m4.create();
@@ -194,8 +202,8 @@ export class Renderer {
     return { vao, count: builder.i.length, type: big ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, center: c, radius: r };
   }
   addStatic(mesh, castShadow = true) { this.static.push({ mesh, castShadow }); }
-  draw(mesh, model, tint = [1, 1, 1], emissive = 0, castShadow = true) { this.queue.push({ mesh, model, tint, emissive, castShadow }); }
-  drawViewmodel(mesh, model, tint = [1, 1, 1]) { this.vmQueue.push({ mesh, model, tint }); }
+  draw(mesh, model, tint = [1, 1, 1], emissive = 0, castShadow = true, layer = -1) { this.queue.push({ mesh, model, tint, emissive, castShadow, layer }); }
+  drawViewmodel(mesh, model, tint = [1, 1, 1], layer = -1) { this.vmQueue.push({ mesh, model, tint, layer }); }
 
   // cam: {pos, yaw, pitch, fov} | env: ver world/time.js
   render(cam, env, lights, focus) {
@@ -247,26 +255,28 @@ export class Renderer {
     gl.uniformMatrix4fv(s.u.uInvVP, false, this.invVP);
     gl.uniform3fv(s.u.uSunDir, env.sunDir); gl.uniform3fv(s.u.uSunCol, env.sunCol); gl.uniform3fv(s.u.uZenith, env.zenith);
     gl.uniform3fv(s.u.uHorizon, env.horizon); gl.uniform3fv(s.u.uFogCol, env.fogCol); gl.uniform1f(s.u.uNight, env.night);
-    gl.uniform1f(s.u.uExposure, env.exposure); gl.uniform1f(s.u.uTime, env.time); gl.uniform2f(s.u.uRes, W, H);
+    gl.uniform1f(s.u.uExposure, env.exposure); gl.uniform1f(s.u.uTime, env.time); gl.uniform2f(s.u.uRes, W, H); this.setGrade(s);
     gl.bindVertexArray(this.skyVao); gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.depthMask(true); gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE);
     // 3) escena
     const p = this.main; gl.useProgram(p.p);
     this.setMainUniforms(p, env, lights, camPos, W, H, shadowsOn);
     gl.uniformMatrix4fv(p.u.uVP, false, this.vp);
-    const drawM = (m, model, tint, em) => {
+    let curLayer = -2;
+    const drawM = (m, model, tint, em, layer = -1) => {
+      if (layer !== curLayer) { gl.uniform1f(p.u.uLayer, layer); curLayer = layer; }
       gl.uniformMatrix4fv(p.u.uModel, false, model || this.identity); gl.uniform3fv(p.u.uTint, tint || [1, 1, 1]); gl.uniform1f(p.u.uEmissive, em || 0);
       gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.count, m.type, 0); draws++;
     };
     gl.disable(gl.CULL_FACE); // muchas piezas son planos de doble cara (carteles, toldos)
     for (const st of this.static) if (visible(st.mesh)) drawM(st.mesh);
-    for (const q of this.queue) if (visible(q.mesh, q.model)) drawM(q.mesh, q.model, q.tint, q.emissive);
+    for (const q of this.queue) if (visible(q.mesh, q.model)) drawM(q.mesh, q.model, q.tint, q.emissive, q.layer);
     // 4) brazos en primera persona (proyección propia para que no atraviesen paredes)
     if (this.vmQueue.length) {
       gl.clear(gl.DEPTH_BUFFER_BIT);
       const vp2 = m4.create(), pr2 = m4.create(); m4.perspective(pr2, 1.15, aspect, 0.02, 10); m4.mul(vp2, pr2, this.view);
       gl.uniformMatrix4fv(p.u.uVP, false, vp2); gl.uniform1f(p.u.uFogDen, 0);
-      for (const q of this.vmQueue) drawM(q.mesh, q.model, q.tint, 0);
+      for (const q of this.vmQueue) drawM(q.mesh, q.model, q.tint, 0, q.layer);
     }
     this.queue.length = 0; this.vmQueue.length = 0; this.stats.draws = draws;
   }
@@ -274,10 +284,11 @@ export class Renderer {
     const gl = this.gl;
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.tex); gl.uniform1i(p.u.uTex, 0);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.shadowTex); gl.uniform1i(p.u.uShadow, 1);
+    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.texC); gl.uniform1i(p.u.uTexC, 2); gl.uniform1f(p.u.uLayer, -1); this.setGrade(p);
     gl.uniformMatrix4fv(p.u.uLightVP, false, this.lightVP);
     gl.uniform3fv(p.u.uSunDir, env.sunDir); gl.uniform3fv(p.u.uSunCol, env.sunCol); gl.uniform3fv(p.u.uSkyCol, env.skyCol);
     gl.uniform3fv(p.u.uGroundCol, env.groundCol); gl.uniform3fv(p.u.uFogCol, env.fogCol); gl.uniform3fv(p.u.uHorizon, env.horizon);
-    gl.uniform3fv(p.u.uCam, camPos); gl.uniform1f(p.u.uFogDen, env.fogDen * (260 / this.settings.drawDistance));
+    gl.uniform3fv(p.u.uCam, camPos); gl.uniform1f(p.u.uFogDen, env.fogDen * (260 / this.settings.drawDistance) * (this.fogMul ?? 1));
     gl.uniform1f(p.u.uNight, env.night); gl.uniform1f(p.u.uShadowOn, shadowsOn ? 1 : 0); gl.uniform1f(p.u.uExposure, env.exposure);
     gl.uniform1f(p.u.uShadowTexel, 1 / this.settings.shadowSize); gl.uniform1f(p.u.uWet, env.wet || 0); gl.uniform2f(p.u.uRes, W, H);
     const pos = new Float32Array(MAX_LIGHTS * 4), col = new Float32Array(MAX_LIGHTS * 3);
@@ -285,6 +296,7 @@ export class Renderer {
     for (let i = 0; i < n; i++) { const l = lights[i]; pos.set([l.pos[0], l.pos[1], l.pos[2], l.radius], i * 4); col.set(l.color, i * 3); }
     gl.uniform4fv(p.u.uLights, pos); gl.uniform3fv(p.u.uLightCols, col); gl.uniform1i(p.u.uNumLights, n);
   }
+  setGrade(p) { const g = this.grade, gl = this.gl; gl.uniform4f(p.u.uGradeC, g.sat, g.contrast, g.bright, 0); gl.uniform3fv(p.u.uTintC, g.tint); }
   project(p) { // mundo → pantalla (para etiquetas)
     const q = m4.transformPoint(this.vp, p);
     const v = this.vp; const w = v[3] * p[0] + v[7] * p[1] + v[11] * p[2] + v[15];

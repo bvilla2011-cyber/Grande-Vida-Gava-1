@@ -7,13 +7,13 @@ import { clamp, damp, lerp, smooth, rand, distXZ } from '../engine/math.js';
 
 export class Player extends Actor {
   constructor(game) {
-    super(game, { id: 'salex', name: 'Salex', look: { ...LOOKS.salex }, voice: 'salex', hp: 100, sta: 100, faction: 'gratrock' });
+    super(game, { id: 'salex', name: 'Salex', look: { ...LOOKS.salex32 }, voice: 'salex', hp: 100, sta: 100, faction: 'gratrock' });
     this.isPlayer = true; this.pitch = 0; this.crouch = 0; this.bob = 0; this.shake = 0; this.camRoll = 0; this.fovKick = 0;
     this.combatT = 0; this.vm = { L: [-0.2, -0.2, 0.45], R: [0.2, -0.24, 0.42], act: null, guardW: 0 };
     this.h.hideHead = true; this.h.hideArms = true; this.dodgeCd = 0; this.barkT = 25; this.lastBark = {}; this.knockT = 0; this.hurtFlash = 0;
     this.controlsLocked = false; this.radius = 0.3; this.sprinting = false;
   }
-  get eyeHeight() { return 1.63 * this.h.s - this.crouch * 0.55; }
+  get eyeHeight() { return 1.62 * this.h.s - this.crouch * 0.55; }
   refreshStats() {
     const a = this.game.prog.attr;
     this.maxHp = 100 + a.resistencia * 12; this.maxSta = 100 + a.aguante * 12; this.staRegen = 1 + a.aguante * 0.08 + (this.game.prog.has('wind') ? 0.25 : 0);
@@ -125,11 +125,16 @@ export class Player extends Actor {
       const sg = s === 'L' ? -1 : 1, hand = this.vm[s];
       const elbow = [hand[0] + sg * 0.1, hand[1] - 0.2, hand[2] - 0.3], shoulder = [sg * 0.3, -0.5, -0.12];
       const hw = W(hand), ew = W(elbow), sw = W(shoulder);
-      r.drawViewmodel(U.sphere, seg(sw, ew, 0.066), L.shirt);
-      r.drawViewmodel(U.sphere, seg(ew, lerp3(ew, hw, 0.7), 0.054), L.shirt.map((x) => x * 0.92));
-      r.drawViewmodel(U.sphere, seg(lerp3(ew, hw, 0.55), hw, 0.042), L.skin);
-      r.drawViewmodel(U.sphere, seg(lerp3(ew, hw, 0.92), add3(hw, F, 0.05), 0.048), [0.93, 0.91, 0.86]); // vendas
-      r.drawViewmodel(U.sphere, seg(lerp3(ew, hw, 1.0), add3(hw, F, 0.065), 0.04), [0.95, 0.93, 0.88]);
+      const TL = L.topLayer ?? -1, sc = TL >= 100 ? (L.clothTint || [1, 1, 1]) : L.shirt;
+      const handC = L.hands === 'wrap' ? [0.93, 0.91, 0.86] : L.hands === 'glove' ? (L.gloveColor || [0.1, 0.1, 0.12]) : L.skin;
+      r.drawViewmodel(U.sphere, seg(sw, ew, 0.066), sc, TL);
+      r.drawViewmodel(U.sphere, seg(ew, lerp3(ew, hw, 0.62), 0.054), sc, TL);
+      r.drawViewmodel(U.sphere, seg(lerp3(ew, hw, 0.5), lerp3(ew, hw, 0.97), 0.04), L.hands === 'wrap' ? handC : L.skin);
+      // puño: palma + dedos cerrados + nudillos + pulgar
+      r.drawViewmodel(U.box, seg(lerp3(ew, hw, 0.9), add3(hw, F, 0.045), 0.042), handC);
+      r.drawViewmodel(U.box, seg(add3(hw, F, 0.03), add3(hw, F, 0.075), 0.038), handC);
+      r.drawViewmodel(U.sphere, seg(add3(hw, F, 0.06), add3(hw, F, 0.085), 0.034), handC);
+      r.drawViewmodel(U.box, seg(add3(add3(hw, R, -sg * 0.03), F, 0.01), add3(add3(hw, R, -sg * 0.025), F, 0.06), 0.014), L.hands === 'wrap' ? handC : L.skin);
     }
   }
   // ---------- comentarios espontáneos de Salex ----------

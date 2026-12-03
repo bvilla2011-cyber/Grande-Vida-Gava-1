@@ -3,29 +3,40 @@
 import { M1, M2 } from './dialogues.js';
 import { POI } from '../world/mapData.js';
 import { distXZ } from '../engine/math.js';
+import { PROLOGUE } from './prologue.js';
 
 export const MISSIONS = {
+  m0: PROLOGUE,
   m1: {
     id: 'm1', title: 'Déjaselo claro', desc: 'Encontrar al Potri en el Paki.', reward: { money: 75, xp: 150, rep: { gratrock: 10 } },
     setup(g, stage) {
+      g.setEra('2032'); g.ui.dateLabel = null;
       g.placeNamed('gratrock', stage >= 2 ? 'gymStand' : 'gymChair');
       if (stage <= 3) g.placeNamed('potri', 'pakiWall');
     },
     stages: [
-      // 0 · Cinemática inicial y llamada
+      // 0 · ESCENA 9 del prólogo: seis años después (título, montaje de los mismos lugares en 2032, despertar y llamada)
       async (D, g) => {
         D.lock(true); g.time_.hour = 9.05; g.teleport(POI.casaSofa, Math.PI / 2); g.player.pitch = 0.9; g.player.h.stance = 'sit';
-        g.ui.fade('black', 0); g.ui.skipHint(true); g.audio.radioStatic(5); setTimeout(() => g.audio.dog([-40, 0, -90]), 1500); setTimeout(() => g.audio.speak('civ_a', 'Antes estaba mejor Gavà, ¿eh? Pues claro que sí.', { pos: g.player.pos, volume: 0.35 }), 2600);
-        await D.waitReal(1.2); await D.blackText('GAVÀ, 2037', 'Seis años después del colapso.', 4.2);
-        D.shot({ pos: [2, 3.2, -168], look: [0, 2.2, -120] }, { pos: [-1, 4.5, -140], look: [2, 2, -80] }, 6.5, 1.0); await D.fade('clear', 1.0); await D.waitReal(4.6); await D.fade('black', 0.8);
-        g.audio.shutter([-24, 1, -36]);
-        D.shot({ pos: [-14.5, 1.6, -47], look: [-24, 2.2, -34] }, { pos: [-16.5, 1.8, -44], look: [-24, 1.6, -34] }, 4.5, 0.9); await D.fade('clear', 0.8); await D.waitReal(3); await D.fade('black', 0.8);
-        D.shot({ pos: [-40, 2.4, 142.5], look: [-75, 2, 152] }, { pos: [-48, 3.2, 143], look: [-62, 2.2, 152] }, 5, 0.9); await D.fade('clear', 0.8); await D.waitReal(3.4); await D.fade('black', 0.9);
-        D.cineSkip = false; g.ui.skipHint(false); D.release(); g.player.pitch = 1.0; await D.fade('clear', 1.2);
+        g.ui.fade('black', 0); g.ui.skipHint(true); g.audio.music('theme');
+        await D.waitReal(1.5); await D.blackText('BOXING', 'LAS CALLES DE GAVÀ', 5);
+        const shots = [
+          [{ pos: [66, 2.2, -45], look: [92, 4, -22] }, { pos: [72, 2.6, -43], look: [95, 3, -18] }], // la calle del instituto, cubierta de vegetación
+          [{ pos: [2, 1.8, -40], look: [11, 1.6, -28] }, { pos: [4, 2.0, -37], look: [11, 1.4, -27] }], // el autobús abandonado
+          [{ pos: [4, 1.7, 26], look: [-4, 1.2, 36] }, { pos: [2.5, 1.9, 28], look: [-5, 1.0, 35] }], // la terraza donde desayunaban los vecinos
+          [{ pos: [-40, 2.4, 142.5], look: [-75, 2, 152] }, { pos: [-48, 3.2, 143], look: [-62, 2.2, 152] }], // la estación destruida
+          [{ pos: [112, 7, 68], look: [136, 2, 92] }, { pos: [118, 5, 72], look: [137, 1.5, 93] }], // los restos oxidados del avión
+          [{ pos: [-4, 2.2, -100], look: [-17, 3, -110] }, { pos: [-7, 2.0, -103], look: [-17, 2.6, -110] }], // la antigua vivienda de Alex
+          [{ pos: [-29.7, 1.5, -112.6], look: [-31, 1.55, -112.9] }, { pos: [-30.2, 1.52, -112.8], look: [-31, 1.55, -112.9] }], // la fotografía familiar cubierta de polvo
+        ];
+        for (const [a, b] of shots) { D.shot(a, b, 4.6, 0.9); await D.fade('clear', 0.9); await D.waitReal(2.8); await D.fade('black', 0.9); }
+        await D.blackText('GAVÀ, 2032', 'SEIS AÑOS DESPUÉS', 4);
+        D.cineSkip = false; g.ui.skipHint(false); D.release(); g.audio.music(null); g.player.pitch = 1.0; await D.fade('clear', 1.2);
         const t0 = performance.now(); await D.until(() => { const k = Math.min(1, (performance.now() - t0) / 2600); g.player.pitch = 1.0 - 0.85 * k * k * (3 - 2 * k); return k >= 1; });
+        g.player.combatT = 3; // las manos vendadas entran en plano
         const r = await D.phone('gratrock', M1.call, { lock: true });
         g.player.h.stance = 'relaxed'; await D.lines(M1.wake);
-        g.teleport([-27.2, 0.12, -113.4], Math.PI / 2 + 0.25); D.lock(false); g.player.pitch = 0;
+        g.teleport([-27.2, 0.12, -113.4], Math.PI / 2 + 0.25); D.lock(false); g.player.pitch = 0; g.audio.music('explore');
       },
       // 1 · Ve al gimnasio
       async (D, g) => {
@@ -71,7 +82,7 @@ export const MISSIONS = {
   m2: {
     id: 'm2', title: 'Viejos conocidos', desc: 'Encontrar a Gollais y recuperar la mercancía.', reward: { money: 150, xp: 300, rep: { gratrock: 5 } },
     trigger: (g) => g.missions.done.has('m1') && g.time - (g.flags.m1DoneAt || 0) > 40 && !g.world.interiorAt(g.player.pos[0], g.player.pos[2]) && g.mode === 'playing' && !g.dialogueActive,
-    setup(g, stage) { g.placeNamed('gratrock', 'gymStand'); if (stage >= 3) { g.placeNamed('gollais', 'station'); g.placeNamed('matonA', 'station'); g.placeNamed('matonB', 'station'); } },
+    setup(g, stage) { g.setEra('2032'); g.placeNamed('gratrock', 'gymStand'); if (stage >= 3) { g.placeNamed('gollais', 'station'); g.placeNamed('matonA', 'station'); g.placeNamed('matonB', 'station'); } },
     stages: [
       async (D, g) => { await D.phone('gratrock', M2.call); },
       async (D, g) => {
@@ -141,7 +152,7 @@ export const MISSIONS = {
     ],
   },
 };
-export const ORDER = ['m1', 'm2'];
+export const ORDER = ['m0', 'm1', 'm2'];
 export const UPCOMING = [
   ['¿Qué me estás ocultando?', 'Salex investiga el pasado de Gratrock.'], ['La noche de Barnasud', 'Primera visita al mercado de contrabandistas.'],
   ['A hostias se entiende la gente', 'Torneo clandestino de boxeo.'], ['Último tren a Barcelona', 'Investigación del convoy desaparecido.'],

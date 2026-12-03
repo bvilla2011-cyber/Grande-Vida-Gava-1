@@ -49,10 +49,12 @@ export class NPC extends Actor {
     }
     switch (this.mode) {
       case 'routine': return this.routine(dt);
-      case 'wander': if (this.followPath(dt) || this.modeT > 40) this.setMode('routine'); this.h.stance = 'relaxed'; return;
+      case 'wander': if (this.followPath(dt) || this.modeT > 40) this.setMode('routine'); this.h.stance = this.walkStance || 'relaxed'; return;
       case 'flee': return this.flee(dt);
       case 'fight': return this.fight(dt);
       case 'watch': return this.watch(dt);
+      case 'panic': return this.panic(dt);
+      case 'walkTo': if (this.followPath(dt)) { this.h.stance = this.arriveStance || 'relaxed'; if (this.despawnAtEnd) this.remove(); else this.setMode('idle', { idleStance: this.arriveStance || 'relaxed' }); } else this.h.stance = this.walkStance || 'relaxed'; return;
       case 'cower': this.stop(dt); this.h.stance = 'cower'; if (this.modeT > 4) this.setMode('flee', { threat: this.threat }); return;
       case 'idle': default: this.stop(dt); this.h.stance = this.idleStance || 'relaxed'; if (this.faceTarget) this.faceTo(this.faceTarget.pos || this.faceTarget, dt, 4);
     }
@@ -61,7 +63,7 @@ export class NPC extends Actor {
     const s = this.spot;
     if (!s) { // sin sitio: pasea
       if (!this.path && this.think <= 0) { const t = this.game.world.nav.randomNear(this.pos[0], this.pos[2], 30); if (t) this.goTo([t[0], 0, t[1]]); this.think = rand(2, 6); }
-      if (this.path) { this.h.stance = 'relaxed'; if (this.followPath(dt)) { this.path = null; this.think = rand(3, 10); } } else { this.stop(dt); this.h.stance = 'relaxed'; }
+      if (this.path) { this.h.stance = this.walkStance || 'relaxed'; if (this.followPath(dt)) { this.path = null; this.think = rand(3, 10); } } else { this.stop(dt); this.h.stance = this.h.phoneOut ? 'phoneLook' : 'relaxed'; }
       return;
     }
     const d = distXZ(this.pos, s.pos);
@@ -74,11 +76,12 @@ export class NPC extends Actor {
     }
     this.stop(dt, 20); this.pos[0] += (s.pos[0] - this.pos[0]) * Math.min(1, dt * 8); this.pos[2] += (s.pos[2] - this.pos[2]) * Math.min(1, dt * 8);
     this.yaw = this.yaw + angleDiff(this.yaw, s.yaw) * Math.min(1, dt * 6);
-    this.h.stance = STANCE_FOR[s.type] || 'relaxed';
+    this.h.stance = this.game.era === '2026' && (s.type === 'terrace' || s.type === 'domino') && this.resident && this.resident.seed % 2 ? 'eat' : STANCE_FOR[s.type] || 'relaxed';
     if (SIT.has(s.type) && this.h.stance === 'relaxed') this.h.stance = 'sit';
     // comentarios espontáneos con el jugador cerca
     const pd = distXZ(this.pos, this.game.player.pos);
-    if (pd < 4 && this.think <= 0) { this.think = rand(8, 20); if (Math.random() < 0.5) this.bark(this.memory.aggr > 0 ? 'fear' : this.game.state.reputation > 30 ? 'greet' : 'idle'); }
+    if (pd < 4 && this.think <= 0) { this.think = rand(8, 20); if (Math.random() < 0.5) this.bark(this.game.era === '2026' ? (this.game.flags.newsSpread && Math.random() < 0.5 ? 'phoneNews' : 'morning') : this.memory.aggr > 0 ? 'fear' : this.game.state.reputation > 30 ? 'greet' : 'idle'); }
+    if (pd < 5) this.h.lookAt = this.game.player.h.headPos; else this.h.lookAt = null;
     if (s.type === 'chat' || s.type === 'argue') if (Math.random() < dt * 0.15) this.h.talking = 1.5;
   }
   flee(dt) {
@@ -90,6 +93,20 @@ export class NPC extends Actor {
       if (tgt) this.goTo([tgt[0], 0, tgt[1]], 4.2); this.repath = 1.5;
     }
     this.repath -= dt; this.followPath(dt);
+  }
+  // ---------- pánico (prólogo): correr, cubrirse, llamar, llorar, mirar el humo ----------
+  panic(dt) {
+    this.panicT = (this.panicT ?? rand(0, 2)) - dt;
+    if (this.path) { this.h.stance = this.panicRun ? 'panic' : 'relaxed'; if (this.followPath(dt)) this.path = null; return; }
+    this.stop(dt);
+    if (this.panicT <= 0) {
+      this.panicT = rand(4, 10); const r = Math.random(), from = this.game.panicFrom || this.pos;
+      if (r < 0.45) { const dx = this.pos[0] - from[0], dz = this.pos[2] - from[2], l = Math.hypot(dx, dz) || 1; const t = this.game.world.nav.randomNear(this.pos[0] + dx / l * 25, this.pos[2] + dz / l * 25, 10); if (t) { this.goTo([t[0], 0, t[1]], rand(3.5, 5.2)); this.panicRun = Math.random() < 0.5; } }
+      else this.h.stance = pick(['callPhoneS', 'cry', 'cower', 'point', 'lookUp', 'catchBreath', 'phoneLook']);
+      if (this.h.stance === 'callPhoneS') { this.h.stance = 'phone'; this.h.play('callPhone'); }
+      if (Math.random() < 0.35) this.bark(pick(['panicLines', 'zombie', 'flee']), true);
+    }
+    if (this.panicLook) this.h.lookAt = this.panicLook;
   }
   // ---------- espectador ----------
   watch(dt) {

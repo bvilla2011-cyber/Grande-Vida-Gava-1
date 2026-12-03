@@ -2,9 +2,11 @@
 // luces, puntos de interés para NPC y malla de navegación.
 import { Builder } from '../engine/geometry.js';
 import { L, signLayer } from '../engine/textures.js';
-import { rng, clamp, m4 } from '../engine/math.js';
+import { rng, clamp } from '../engine/math.js';
 import { BOUNDS, RAMBLA, SIDEWALK, STREETS_EW, STREETS_NS, XB, ZB, SPECIAL_BLOCKS, INTERIORS, STATION, POI } from './mapData.js';
 import { NavGrid } from './nav.js';
+import { buildVehicle, buildTrainCar, buildPlaneWreck } from './vehicles.js';
+import { m4 } from '../engine/math.js';
 
 const CHUNK = 48, GF = 4.2, FL = 3.1, CURB = 0.12, PLAT = 0.35;
 const C = { white: [1, 1, 1], dark: [0.18, 0.18, 0.2], metal: [0.35, 0.36, 0.38], wood: [0.85, 0.75, 0.6], rust: [0.9, 0.8, 0.7] };
@@ -23,9 +25,11 @@ function subtract(a, b) {
 const subtractAll = (a, list) => list.reduce((acc, b) => acc.flatMap((r) => subtract(r, b)), [a]);
 
 export class World {
-  constructor(renderer) {
+  // era: '2026' (ciudad viva), '2026b' (tras la caída del avión), '2032' (seis años después)
+  constructor(renderer, era = '2032') {
+    this.era = era; this.e26 = era === '2026'; this.crashed = era !== '2026'; this.old = era === '2032'; this.early = era !== '2032';
     this.r = renderer; this.chunks = new Map(); this.colliders = []; this.raised = []; this.lights = []; this.bulbs = [];
-    this.spots = []; this.mapShapes = []; this.interiors = INTERIORS; this.grassRects = []; this.signsAt = [];
+    this.spots = []; this.meshes = []; this.mapShapes = []; this.interiors = INTERIORS; this.grassRects = []; this.signsAt = [];
     this.rand = rng(2037);
   }
   B(x, z) {
@@ -40,13 +44,17 @@ export class World {
     this.buildGround();
     // manzanas
     XB.forEach((xr, xi) => ZB.forEach((zr, zi) => {
-      const rect = [xr[0], zr[0], xr[1], zr[1]], kind = SPECIAL_BLOCKS[`${xi},${zi}`];
+      const rect = [xr[0], zr[0], xr[1], zr[1]]; let kind = SPECIAL_BLOCKS[`${xi},${zi}`];
+      if (kind === 'ruinas' && this.early) kind = 'instituto';
+      if (`${xi},${zi}` === '5,5' && this.crashed) kind = 'crash';
       this.sidewalkAround(rect, kind);
       if (kind === 'placa_catalunya') this.placaCatalunya(rect);
       else if (kind === 'placa_balmes') this.placaBalmes(rect);
       else if (kind === 'torre_lluc') this.torreLluc(rect);
       else if (kind === 'parc') this.parc(rect);
       else if (kind === 'ruinas') this.ruinas(rect);
+      else if (kind === 'instituto') this.instituto(rect);
+      else if (kind === 'crash') this.crashSite(rect);
       else this.cityBlock(rect, R);
       this.mapShapes.push({ rect, kind: kind ? (kind.startsWith('placa') ? 'plaza' : kind === 'parc' || kind === 'torre_lluc' ? 'park' : 'block') : 'block' });
     }));
@@ -55,7 +63,7 @@ export class World {
     // colisión perimetral invisible
     const b = BOUNDS; this.col(b.x0 - 5, b.z0 - 5, b.x1 + 5, b.z0, 20); this.col(b.x0 - 5, b.z1, b.x1 + 5, b.z1 + 5, 20);
     this.col(b.x0 - 5, b.z0, b.x0, b.z1, 20); this.col(b.x1, b.z0, b.x1 + 5, b.z1, 20);
-    for (const [, bld] of this.chunks) this.r.addStatic(this.r.createMesh(bld));
+    for (const [, bld] of this.chunks) { const m = this.r.createMesh(bld); this.meshes.push(m); this.r.addStatic(m); }
     this.buildGrid(); this.nav = new NavGrid(this);
   }
 
@@ -88,8 +96,8 @@ export class World {
   building(x0, z0, x1, z1, floors, front, opts = {}) {
     const R = this.rand, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, w = x1 - x0, d = z1 - z0;
     const b = this.B(cx, cz), tint = opts.tint || [0.92 + R() * 0.12, 0.92 + R() * 0.1, 0.9 + R() * 0.1];
-    const fac = opts.facade ?? [L.FACADE_A, L.FACADE_B, L.FACADE_C, L.FACADE_D][(R() * 4) | 0];
-    const shop = opts.shop ?? (R() < 0.6 ? L.SHUTTER : L.SHOP);
+    const fac = opts.facade ?? [L.FACADE_A, L.FACADE_B, L.FACADE_C, L.FACADE_D, L.FACADE_BRICK, L.FACADE_E, L.FACADE_BRICK][(R() * 7) | 0];
+    const shop = opts.shop ?? (R() < (this.old ? 0.6 : 0.12) ? L.SHUTTER : L.SHOP);
     const faceOf = { N: 'back', S: 'front', W: 'left', E: 'right' };
     if (!opts.noGround) {
       const layers = { side: L.CONCRETE, top: L.ROOF }; for (const f of [].concat(front)) layers[faceOf[f]] = shop;
@@ -186,7 +194,34 @@ export class World {
   furnish(it, b) {
     const [x0, z0, x1, z1] = it.rect, y = CURB;
     const fbox = (x, z, w, h, d, c, layer = L.WOOD, collide = true, yy = y) => { b.box(x, yy, z, w, h, d, c, { layer, tile: [1.5, 1.5] }); if (collide) this.col(x - w / 2, z - d / 2, x + w / 2, z + d / 2, h + yy); };
-    if (it.id === 'casa') {
+    if (it.id === 'casa' && this.early) {
+      // piso de la familia Carpio en 2026: salón con tele, cocina con el desayuno y la habitación de Alex
+      const W = (x, z, w, d, h = 3.9) => { b.box(x, y, z, w, h, d, [0.97, 0.94, 0.88], { layer: L.PLASTER_IN, tile: [3, 3] }); this.col(x - w / 2, z - d / 2, x + w / 2, z + d / 2, h); };
+      W(-27.9, -113.2, 6.2, 0.15); W(-24.1, -117.6, 0.15, 8.6); W(-24.1, -105.6, 0.15, 3.2); // tabiques (puertas en z -111.8 y -109)
+      b.ground(-31, -122, -24.1, -113.2, CURB + 0.008, [0.95, 0.85, 0.75], L.WOOD, 2);
+      // habitación de Alex
+      fbox(-29.8, -120.3, 1.2, 0.45, 2.1, [0.25, 0.32, 0.55], L.FABRIC); b.box(-29.8, y + 0.45, -121.1, 1.1, 0.14, 0.4, [0.92, 0.92, 0.9], { layer: L.FABRIC }); // cama y almohada
+      fbox(-25.6, -121.4, 1.6, 0.75, 0.7, [0.82, 0.78, 0.7]); // escritorio
+      b.box(-25.6, y + 0.75, -121.55, 0.6, 0.38, 0.05, [0.06, 0.06, 0.07]); b.box(-25.6, y + 0.77, -121.52, 0.54, 0.32, 0.01, [0.25, 0.45, 0.9]); b.box(-25.6, y + 0.75, -121.2, 0.45, 0.02, 0.15, [0.2, 0.2, 0.2]); // ordenador y teclado
+      for (let k = 0; k < 5; k++) b.box(-26.2 + k * 0.06, y + 0.75, -121.6, 0.05, 0.25 + (k % 3) * 0.04, 0.2, [[0.7, 0.2, 0.2], [0.2, 0.4, 0.7], [0.9, 0.8, 0.3], [0.3, 0.6, 0.3], [0.9, 0.9, 0.9]][k]); // libros de texto
+      b.box(-25.0, y + 0.75, -121.3, 0.3, 0.03, 0.22, [0.95, 0.95, 0.92]); // apuntes
+      for (const dz of [-0.2, 0.2]) b.sphere(-24.3, 1.45, -119.8 + dz, 0.11, 0.13, 0.1, 10, [0.75, 0.1, 0.1]); b.box(-24.25, 1.6, -119.8, 0.03, 0.2, 0.03, [0.3, 0.3, 0.3]); // guantes de boxeo colgados
+      b.box(-28, y + 0.45, -121.6, 0.42, 0.04, 0.42, [0.35, 0.35, 0.38]); b.box(-28, y + 0.45, -121.8, 0.42, 0.5, 0.04, [0.35, 0.35, 0.38]); b.box(-28, y + 0.5, -121.6, 0.4, 0.06, 0.35, [0.2, 0.25, 0.45], { layer: L.FABRIC }); // silla con ropa
+      for (let k = 0; k < 4; k++) b.box(-30.93, 1.3 + (k % 2) * 0.35, -116.8 + k * 0.45, 0.02, 0.24, 0.32, [0.95, 0.93, 0.88]); // fotos familiares
+      b.box(-24.25, 1.2, -115.4, 0.03, 0.9, 0.7, [1, 1, 1], { layers: { left: signLayer('tintorer26'), right: signLayer('tintorer26'), side: L.CONCRETE } }); // póster del club
+      b.box(-27.6, 1.0, -121.93, 1.6, 1.3, 0.04, [1, 1, 1], { layer: L.GLASS }); b.box(-27.6, 1.0, -121.95, 1.75, 1.45, 0.02, [0.85, 0.85, 0.82]); // ventana
+      this.bulbs.push({ pos: [-27.6, 1.0, -121.9], size: [1.55, 1.25, 0.02], kind: 'window' });
+      // cocina
+      fbox(-29.4, -106.6, 1.4, 0.76, 0.9, [0.85, 0.82, 0.76]); for (const dz of [-0.75, 0.75]) b.box(-29.4, y, -106.6 + dz, 0.42, 0.45, 0.42, [0.55, 0.42, 0.3], { layer: L.WOOD });
+      fbox(-30.6, -109.5, 0.6, 0.9, 2.6, [0.92, 0.92, 0.9], L.WHITE); fbox(-30.5, -105, 0.7, 1.8, 0.7, [0.9, 0.9, 0.92], L.WHITE); // encimera y nevera
+      b.box(-30.6, y + 0.9, -109.8, 0.4, 0.3, 0.3, [0.25, 0.25, 0.28]); // cafetera
+      // salón
+      fbox(-18.4, -116, 0.9, 0.45, 2.3, [0.55, 0.5, 0.45], L.FABRIC); b.box(-18.0, y + 0.45, -116, 0.25, 0.45, 2.3, [0.52, 0.47, 0.42], { layer: L.FABRIC });
+      fbox(-21.8, -116, 0.45, 0.55, 1.6, [0.3, 0.25, 0.2]); b.box(-21.85, y + 0.55, -116, 0.06, 0.65, 1.15, [0.05, 0.05, 0.06]);
+      fbox(-20, -116, 0.6, 0.4, 1.1, [0.6, 0.5, 0.4]); b.box(-20, y, -113.5, 1.8, 0.02, 1.2, [0.55, 0.2, 0.18], { layer: L.FABRIC });
+      b.cylinder(-23.4, y, -121.5, 0.25, 0.35, 10, [0.5, 0.35, 0.25]); b.sphere(-23.4, y + 0.7, -121.5, 0.4, 0.45, 0.4, 8, [0.6, 0.8, 0.5], L.LEAVES); // planta
+      this.anchors = { bed: [-29.8, CURB, -120.3], backpack: [-27.2, CURB, -119.6], table: [-29.4, CURB, -106.6], tv: [-21.81, CURB + 0.875, -116], mom: [-29.6, CURB, -108.2], photo: [-30.9, 1.45, -116.3], door: [-15.3, CURB, -110], sofa: [-18.5, CURB, -116] };
+    } else if (it.id === 'casa') {
       fbox(-28.6, -116, 1.0, 0.45, 2.4, [0.45, 0.32, 0.28], L.FABRIC); fbox(-29.2, -116, 0.35, 0.9, 2.4, [0.42, 0.3, 0.26], L.FABRIC, false); // sofá
       fbox(-26.4, -116, 0.7, 0.42, 1.2, [0.7, 0.6, 0.5]); // mesita
       b.box(-26.4, y + 0.42, -116.3, 0.08, 0.03, 0.16, [0.1, 0.1, 0.1]); // teléfono móvil
@@ -247,11 +282,15 @@ export class World {
 
   // ---------- mobiliario urbano ----------
   sign(x, y, z, w, h, rot, id) {
+    const ALT = { barnasud: 'barnasud26', bar: 'bar26', farmacia: 'farmacia26', castell: 'castell26', vilad: 'vilad26', gavamar: 'gavamar26', tintorer: 'tintorer26' };
+    if (this.early && ['perill', 'mercat'].includes(id)) return;
+    if (this.early && ALT[id]) id = ALT[id];
     const b = this.B(x, z);
     b.box(x, y, z, w, h, 0.06, [1, 1, 1], { rot, layers: { front: signLayer(id), back: L.CONCRETE, side: L.CONCRETE, top: L.CONCRETE } });
     this.signsAt.push({ id, pos: [x, y, z] });
   }
   tree(x, z, h = 7, wild = 0) {
+    if (!this.old) wild = 0;
     const b = this.B(x, z), R = this.rand, y = CURB;
     b.cylinder(x, y, z, 0.22, h * 0.55, 8, [0.55, 0.47, 0.38], L.WOOD, 0.16);
     const n = 3 + ((R() * 3) | 0);
@@ -260,7 +299,7 @@ export class World {
   }
   bush(x, z, s = 1) { const b = this.B(x, z), R = this.rand; for (let i = 0; i < 3; i++) b.sphere(x + (R() - 0.5) * s, CURB + 0.3 * s, z + (R() - 0.5) * s, 0.7 * s, 0.55 * s, 0.7 * s, 7, [0.7, 0.8 + R() * 0.2, 0.55], L.LEAVES, 0.5); }
   lamp(x, z, rot = 0, double = false, broken) {
-    const b = this.B(x, z), h = 6.5; broken = broken ?? this.rand() < 0.3;
+    const b = this.B(x, z), h = 6.5; broken = (broken ?? this.rand() < 0.3) && this.old;
     b.cylinder(x, CURB, z, 0.09, h, 8, [0.22, 0.24, 0.25], L.WHITE, 0.06);
     const arms = double ? [rot, rot + Math.PI] : [rot];
     for (const a of arms) {
@@ -282,26 +321,17 @@ export class World {
     for (const k of [-0.45, 0.45]) this.spots.push({ type: 'bench', pos: [x + c * k + s * 0.35, y, z - s * k + c * 0.35], yaw: rot });
   }
   car(x, z, rot, color, wreck = this.rand() < 0.4) {
-    const b = this.B(x, z), R = this.rand, y = 0.32, k = wreck ? 0.75 : 1;
-    const col = color.map((v) => v * k + (wreck ? 0.08 : 0));
-    b.box(x, y, z, 1.8, 0.75, 4.2, col, { rot, layer: wreck ? L.RUST : L.WHITE, aoBottom: 0.5 });
-    const c = Math.cos(rot), s = Math.sin(rot), off = -0.2;
-    b.box(x + s * off, y + 0.75, z + c * off, 1.6, 0.62, 2.2, [0.13, 0.15, 0.17], { rot });
-    b.box(x + s * off, y + 1.37, z + c * off, 1.62, 0.05, 2.1, col, { rot });
-    for (const [wx, wz] of [[-0.85, 1.35], [0.85, 1.35], [-0.85, -1.35], [0.85, -1.35]]) {
-      if (wreck && R() < 0.3) continue;
-      b.box(x + wx * c + wz * s, 0, z - wx * s + wz * c, 0.25, 0.64, 0.64, [0.08, 0.08, 0.08], { rot });
-    }
-    if (wreck && R() < 0.5) b.box(x + (R() - 0.5), y + 0.76, z + (R() - 0.5), 0.6, 0.02, 0.9, [0.2, 0.15, 0.1], { rot: R() * 3 });
-    const hw = Math.abs(c) * 0.95 + Math.abs(s) * 2.15, hd = Math.abs(s) * 0.95 + Math.abs(c) * 2.15;
-    this.col(x - hw, z - hd, x + hw, z + hd, 1.5, 0, 'car');
+    if (!this.old) wreck = false;
+    const R = this.rand, type = ['compacto', 'compacto', 'utilitario', 'suv', 'furgoneta', 'taxi'][(R() * 6) | 0];
+    const veh = buildVehicle(type, { paint: color, wreck, seed: (R() * 1e6) | 0 });
+    const M = m4.create(); M[12] = x; M[13] = 0; M[14] = z; m4.rotY(M, M, rot); this.B(x, z).appendT(veh, M);
+    const c = Math.abs(Math.cos(rot)), s = Math.abs(Math.sin(rot)), T = { furgoneta: [1, 2.5] }[type] || [0.9, 2.1];
+    this.col(x - (c * T[0] + s * T[1]), z - (s * T[0] + c * T[1]), x + (c * T[0] + s * T[1]), z + (s * T[0] + c * T[1]), 1.6, 0, 'car');
   }
   bus(x, z, rot) {
-    const b = this.B(x, z), c = Math.cos(rot), s = Math.sin(rot);
-    b.box(x, 0.35, z, 2.5, 2.9, 12, [0.78, 0.22, 0.2], { rot, layer: L.RUST, aoBottom: 0.5 });
-    b.box(x, 1.5, z, 2.55, 1.0, 10.5, [0.12, 0.13, 0.15], { rot });
-    b.box(x, 3.25, z, 2.45, 0.1, 11.6, [0.85, 0.85, 0.85], { rot });
-    const hw = Math.abs(c) * 1.3 + Math.abs(s) * 6, hd = Math.abs(s) * 1.3 + Math.abs(c) * 6;
+    if (!this.old) return;
+    const M = m4.create(); M[12] = x; M[14] = z; m4.rotY(M, M, rot); this.B(x, z).appendT(buildVehicle('bus', { wreck: true, seed: 5 }), M);
+    const c = Math.abs(Math.cos(rot)), s = Math.abs(Math.sin(rot)), hw = c * 1.3 + s * 6, hd = s * 1.3 + c * 6;
     this.col(x - hw, z - hd, x + hw, z + hd, 3.3);
   }
   container(x, z, rot, kind) {
@@ -311,6 +341,7 @@ export class World {
     this.col(x - 0.9, z - 0.9, x + 0.9, z + 0.9, 1.5);
   }
   barricade(x0, z0, x1, z1) {
+    if (this.early) return this.obras(x0, z0, x1, z1);
     const R = this.rand, len = Math.hypot(x1 - x0, z1 - z0), rot = Math.atan2(x1 - x0, z1 - z0);
     for (let t = 0; t < len; t += 4.5) {
       const x = x0 + (x1 - x0) * (t / len), z = z0 + (z1 - z0) * (t / len), k = R();
@@ -320,11 +351,18 @@ export class World {
     }
     this.col(Math.min(x0, x1) - 1.5, Math.min(z0, z1) - 1.5, Math.max(x0, x1) + 1.5, Math.max(z0, z1) + 1.5, 3);
   }
-  wallPanel(x, z, w, h, rot, layer) { this.B(x, z).box(x, CURB, z, w, h, 0.2, [1, 1, 1], { rot, layers: { front: layer, back: layer, side: L.CONCRETE, top: L.CONCRETE }, tile: [w, h] }); const c = Math.abs(Math.cos(rot)), s = Math.abs(Math.sin(rot)); this.col(x - (c * w + s * 0.2) / 2, z - (s * w + c * 0.2) / 2, x + (c * w + s * 0.2) / 2, z + (s * w + c * 0.2) / 2, h); }
-  tent(x, z, s = 1, color = [0.35, 0.45, 0.3]) { this.B(x, z).cylinder(x, CURB, z, 1.4 * s, 1.6 * s, 4, color, L.FABRIC, 0.02, false); this.col(x - s, z - s, x + s, z + s, 1.5); }
-  fireBarrel(x, z) { this.B(x, z).cylinder(x, CURB, z, 0.32, 0.9, 10, [0.8, 0.7, 0.6], L.RUST); this.col(x - 0.35, z - 0.35, x + 0.35, z + 0.35, 1); this.lights.push({ pos: [x, 1.6, z], radius: 9, color: [3.2, 1.4, 0.4], kind: 'fire' }); this.bulbs.push({ pos: [x, 1.1, z], size: [0.4, 0.25, 0.4], kind: 'fire' }); this.spots.push({ type: 'camp', pos: [x + 1.3, CURB, z], yaw: Math.PI / 2 }, { type: 'camp', pos: [x - 1.3, CURB, z], yaw: -Math.PI / 2 }); }
-  rubble(x, z, s = 1) { const b = this.B(x, z), R = this.rand; for (let i = 0; i < 7; i++) b.box(x + (R() - 0.5) * 4 * s, 0, z + (R() - 0.5) * 4 * s, (0.5 + R() * 1.5) * s, (0.3 + R() * 0.9) * s, (0.5 + R() * 1.5) * s, [0.7, 0.68, 0.65], { rot: R() * 3, layer: L.CONCRETE }); this.col(x - 1.8 * s, z - 1.8 * s, x + 1.8 * s, z + 1.8 * s, 1.2 * s); }
-  generator(x, z) { const b = this.B(x, z); b.box(x, CURB, z, 1.1, 0.8, 0.7, [0.85, 0.6, 0.15], { layer: L.RUST }); this.col(x - 0.6, z - 0.4, x + 0.6, z + 0.4, 0.9); }
+  obras(x0, z0, x1, z1) { // vallas de obra, conos y cartel (Gavà 2026)
+    const len = Math.hypot(x1 - x0, z1 - z0), rot = Math.atan2(x1 - x0, z1 - z0);
+    for (let t = 0; t <= len; t += 2.1) { const x = x0 + (x1 - x0) * (t / len), z = z0 + (z1 - z0) * (t / len), b = this.B(x, z); b.box(x, 0.45, z, 0.08, 0.5, 2, [1, 1, 1], { rot, layers: { side: L.HAZARD, left: L.HAZARD, right: L.HAZARD, top: L.WHITE }, tile: [2, 0.5] }); for (const k of [-0.9, 0.9]) b.box(x + Math.sin(rot) * k, 0, z + Math.cos(rot) * k, 0.06, 0.45, 0.06, [0.9, 0.9, 0.9], { rot }); b.cylinder(x + Math.cos(rot) * 0.9, 0, z - Math.sin(rot) * 0.9, 0.16, 0.55, 8, [0.95, 0.4, 0.1], L.WHITE, 0.02, true); }
+    this.col(Math.min(x0, x1) - 0.6, Math.min(z0, z1) - 0.6, Math.max(x0, x1) + 0.6, Math.max(z0, z1) + 0.6, 1.2);
+    const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2; this.sign(mx + Math.cos(rot) * 0.2, 1.1, mz - Math.sin(rot) * 0.2, 1.6, 0.4, rot + Math.PI / 2, 'obres');
+  }
+  wallPanel(x, z, w, h, rot, layer) {
+    if (this.early && layer === L.POSTERS) return; this.B(x, z).box(x, CURB, z, w, h, 0.2, [1, 1, 1], { rot, layers: { front: layer, back: layer, side: L.CONCRETE, top: L.CONCRETE }, tile: [w, h] }); const c = Math.abs(Math.cos(rot)), s = Math.abs(Math.sin(rot)); this.col(x - (c * w + s * 0.2) / 2, z - (s * w + c * 0.2) / 2, x + (c * w + s * 0.2) / 2, z + (s * w + c * 0.2) / 2, h); }
+  tent(x, z, s = 1, color = [0.35, 0.45, 0.3]) { if (!this.old) return; this.B(x, z).cylinder(x, CURB, z, 1.4 * s, 1.6 * s, 4, color, L.FABRIC, 0.02, false); this.col(x - s, z - s, x + s, z + s, 1.5); }
+  fireBarrel(x, z) { if (!this.old) return; this.B(x, z).cylinder(x, CURB, z, 0.32, 0.9, 10, [0.8, 0.7, 0.6], L.RUST); this.col(x - 0.35, z - 0.35, x + 0.35, z + 0.35, 1); this.lights.push({ pos: [x, 1.6, z], radius: 9, color: [3.2, 1.4, 0.4], kind: 'fire' }); this.bulbs.push({ pos: [x, 1.1, z], size: [0.4, 0.25, 0.4], kind: 'fire' }); this.spots.push({ type: 'camp', pos: [x + 1.3, CURB, z], yaw: Math.PI / 2 }, { type: 'camp', pos: [x - 1.3, CURB, z], yaw: -Math.PI / 2 }); }
+  rubble(x, z, s = 1) { if (this.e26) return; const b = this.B(x, z), R = this.rand; for (let i = 0; i < 7; i++) b.box(x + (R() - 0.5) * 4 * s, 0, z + (R() - 0.5) * 4 * s, (0.5 + R() * 1.5) * s, (0.3 + R() * 0.9) * s, (0.5 + R() * 1.5) * s, [0.7, 0.68, 0.65], { rot: R() * 3, layer: L.CONCRETE }); this.col(x - 1.8 * s, z - 1.8 * s, x + 1.8 * s, z + 1.8 * s, 1.2 * s); }
+  generator(x, z) { if (!this.old) return; const b = this.B(x, z); b.box(x, CURB, z, 1.1, 0.8, 0.7, [0.85, 0.6, 0.15], { layer: L.RUST }); this.col(x - 0.6, z - 0.4, x + 0.6, z + 0.4, 0.9); }
 
   // ---------- zonas especiales ----------
   rambla(R) {
@@ -345,7 +383,7 @@ export class World {
     this.generator(-1.5, 40); this.lights.push({ pos: [-3.5, 2.3, 33], radius: 10, color: [2.2, 1.5, 0.8], kind: 'indoor' });
     // quiosco
     const k = this.B(3, -10); k.box(3, CURB, -10, 2.6, 2.6, 2.6, [0.25, 0.45, 0.3], { layer: L.RUST }); k.box(3, CURB + 2.6, -10, 3.4, 0.15, 3.4, [0.2, 0.35, 0.25]); this.col(1.7, -11.3, 4.3, -8.7, 2.8);
-    this.wallPanel(-3, -60, 4, 2.2, 0, L.POSTERS); this.wallPanel(3, 55, 4, 2.2, Math.PI / 2, L.GRAFFITI);
+    this.wallPanel(-3, -60, 4, 2.2, 0, L.POSTERS); if (this.old) this.wallPanel(3, 55, 4, 2.2, Math.PI / 2, L.GRAFFITI);
     for (const s of STREETS_EW) { if (s.z > 95) continue; this.sign(16.5, 2.4, s.z - s.w / 2 - 1.2, 2.4, 0.6, Math.PI / 2, 'rambla'); }
     // tráfico abandonado
     const cols = [[0.75, 0.75, 0.78], [0.2, 0.25, 0.5], [0.6, 0.12, 0.1], [0.9, 0.9, 0.88], [0.15, 0.15, 0.15], [0.5, 0.55, 0.3]];
@@ -364,7 +402,7 @@ export class World {
     for (const s of STREETS_NS) for (let z = -170; z < 90; z += 30) if (!STREETS_EW.some((e) => Math.abs(z - e.z) < e.w)) this.lamp(s.x - s.w / 2 - 1.2, z, Math.PI / 2);
     // contenedores junto al Paki y la casa (detalle de barrio)
     this.container(-14.8, -45, Math.PI / 2, 'resto'); this.container(-14.8, -96, Math.PI / 2, 'envasos'); this.container(14.8, -86, Math.PI / 2, 'paper');
-    this.wallPanel(-17.15, -126, 6, 3.6, Math.PI / 2, L.GRAFFITI); this.wallPanel(-34.5, -40 + 5.5, 4, 2.4, 0, L.POSTERS);
+    if (this.old) this.wallPanel(-17.15, -126, 6, 3.6, Math.PI / 2, L.GRAFFITI); this.wallPanel(-34.5, -40 + 5.5, 4, 2.4, 0, L.POSTERS);
     this.fireBarrel(-75, -60); this.fireBarrel(30, 5); this.generator(-36, -21);
     this.sign(-75, 2.8, -48, 2.4, 0.6, 0, 'major'); this.sign(-14.8, 2.6, -36, 2.4, 0.6, 0, 'perruq');
   }
@@ -421,14 +459,46 @@ export class World {
     if (z0 === 21 && x0 === -114) this.sign(x1 - 0.4, 2, z0 + 3, 3, 0.75, Math.PI / 2, 'millenni');
     this.spots.push({ type: 'zspawn', pos: [(x0 + x1) / 2, CURB, (z0 + z1) / 2 - 6], yaw: 0 });
   }
-  ruinas(rect) {
-    const [x0, z0, x1, z1] = rect, R = this.rand, b = this.B((x0 + x1) / 2, (z0 + z1) / 2);
-    this.building(x0, z0, x0 + 12, z0 + 12, 4, 'N'); this.building(x1 - 10, z1 - 12, x1, z1, 3, 'S');
-    b.box(x1 - 8, 0, z0 + 6, 14, 7, 0.4, [0.9, 0.88, 0.85], { layer: L.FACADE_C, tile: [3.5, 3.1] }); this.col(x1 - 15, z0 + 5.8, x1 - 1, z0 + 6.2, 7);
-    b.box(x1 - 8, 4.5, z0 + 9, 14, 0.3, 6, [0.8, 0.78, 0.75], { layer: L.CONCRETE, rot: 0.05 });
-    for (let i = 0; i < 6; i++) this.rubble(x0 + 8 + R() * (x1 - x0 - 16), z0 + 14 + R() * (z1 - z0 - 20), 1 + R());
-    this.bush(x0 + 20, z1 - 6, 1.5); this.wallPanel(x0 + 14, z1 - 0.4, 8, 2.4, 0, L.GRAFFITI);
-    this.spots.push({ type: 'zspawn', pos: [(x0 + x1) / 2, CURB, (z0 + z1) / 2 + 4], yaw: 0 });
+  // Institut La Riera (2026). En 2032 queda en ruinas y cubierto de vegetación (ver ruinas)
+  instituto(rect, ruined = false) {
+    const [x0, z0, x1, z1] = rect, b = this.B((x0 + x1) / 2, (z0 + z1) / 2), R = this.rand;
+    // ala norte (3 plantas) con entrada principal hacia el Carrer de Sant Isidre
+    if (!ruined) this.building(x0 + 2, z0, x1 - 2, z0 + 11, 2, 'N', { facade: L.FACADE_BRICK, shop: L.FACADE_BRICK, tint: [1, 0.97, 0.94] });
+    else { this.building(x0 + 2, z0, x0 + 16, z0 + 11, 2, 'N', { facade: L.FACADE_BRICK, shop: L.FACADE_BRICK, tint: [0.85, 0.8, 0.75] }); b.box(x0 + 22, 0, z0 + 0.4, 10, 4.5, 0.4, [0.8, 0.75, 0.7], { layer: L.FACADE_BRICK, tile: [3.5, 3.1] }); this.col(x0 + 17, z0, x0 + 27, z0 + 0.8, 4.5); for (let i = 0; i < 5; i++) this.rubble(x0 + 18 + R() * 12, z0 + 3 + R() * 7, 1 + R() * 0.6); }
+    this.building(x1 - 12, z0 + 11, x1 - 2, z1 - 2, 1, 'E', { facade: L.FACADE_BRICK, shop: L.FACADE_BRICK, tint: ruined ? [0.82, 0.78, 0.72] : [1, 0.97, 0.94] });
+    const ex = (x0 + x1) / 2;
+    b.box(ex, 0, z0 - 0.06, 3.2, 2.6, 0.1, [0.18, 0.2, 0.22], { layer: L.GLASS }); b.box(ex, 2.6, z0 - 0.6, 4.2, 0.15, 1.3, [0.75, 0.75, 0.75], { layer: L.CONCRETE });
+    for (let k = 0; k < 3; k++) b.box(ex, k * 0.06, z0 - 0.9 - k * 0.3, 4.4, 0.06 + k * 0.06, 0.4, [0.8, 0.8, 0.78], { layer: L.CONCRETE });
+    if (!ruined) this.sign(ex, 3.0, z0 - 0.15, 6, 1.0, Math.PI, 'institut');
+    else { const bb = this.B(ex - 4, z0 - 2); bb.box(ex - 4, 0.2, z0 - 2.2, 6, 0.06, 1.0, [1, 1, 1], { rot: 0.3, layers: { top: signLayer('institut'), side: L.CONCRETE } }); }
+    // patio con pista de baloncesto, porterías y bancos
+    const px0 = x0 + 2, pz0 = z0 + 12, px1 = x1 - 13, pz1 = z1 - 2, pcx = (px0 + px1) / 2, pcz = (pz0 + pz1) / 2;
+    b.ground(px0, pz0, px1, pz1, CURB + 0.01, ruined ? [0.75, 0.75, 0.7] : [0.65, 0.42, 0.36], ruined ? L.CONCRETE : L.WHITE, 4);
+    if (!ruined) for (const [w, d, dx, dz] of [[16, 0.12, 0, -10], [16, 0.12, 0, 10], [0.12, 20, -8, 0], [0.12, 20, 8, 0], [16, 0.12, 0, 0]]) b.box(pcx + dx, CURB + 0.02, pcz + dz, w, 0.005, d, [0.95, 0.95, 0.95], { faces: { front: false, back: false, left: false, right: false } });
+    for (const dz of [-9.5, 9.5]) { b.cylinder(pcx, CURB, pcz + dz * 1.08, 0.06, 3.0, 6, [0.4, 0.4, 0.42]); b.box(pcx, 2.9, pcz + dz, 1.8, 1.05, 0.05, ruined ? [0.55, 0.5, 0.45] : [0.95, 0.95, 0.95], { rot: ruined && dz > 0 ? 0.4 : 0 }); this.col(pcx - 0.1, pcz + dz * 1.08 - 0.1, pcx + 0.1, pcz + dz * 1.08 + 0.1, 3); }
+    for (let k = 0; k < 3; k++) this.bench(px0 + 1, pz0 + 4 + k * 6, -Math.PI / 2);
+    // valla perimetral (rota en 2032)
+    for (let z = z0 + 11; z < z1; z += 2.5) { if (ruined && R() < 0.3) continue; b.box(x0 + 0.3, CURB, z, 0.05, 2.0, 2.5, [0.5, 0.55, 0.52], { layer: L.RUST, rot: ruined ? (R() - 0.5) * 0.3 : 0 }); }
+    this.col(x0, z0 + 11, x0 + 0.6, z1, 2); for (let x = x0; x < x1 - 12; x += 2.5) b.box(x + 1.25, CURB, z1 - 0.3, 2.5, 2.0, 0.05, [0.5, 0.55, 0.52], { layer: L.RUST }); this.col(x0, z1 - 0.6, x1 - 12, z1, 2);
+    if (ruined) { for (let i = 0; i < 6; i++) this.tree(px0 + 3 + R() * (px1 - px0 - 6), pz0 + 3 + R() * (pz1 - pz0 - 6), 5 + R() * 4, 0.8); for (let i = 0; i < 12; i++) this.bush(px0 + R() * (px1 - px0), pz0 + R() * (pz1 - pz0), 1 + R()); this.grassRects.push([px0, pz0, px1, pz1]); this.wallPanel(x0 + 14, z1 - 0.4, 8, 2.4, 0, L.GRAFFITI); this.spots.push({ type: 'zspawn', pos: [pcx, CURB, pcz], yaw: 0 }); }
+    else for (let i = 0; i < 4; i++) this.spots.push({ type: 'chat', pos: [pcx - 3 + i * 2, CURB, pcz + 3 + (i % 2)], yaw: i * 1.7 });
+    this.mapShapes.push({ rect: [x0, z0, x1, z1], kind: 'interior', name: 'Institut La Riera' });
+  }
+  ruinas(rect) { this.instituto(rect, true); }
+  // Zona del impacto del avión (2026 tras la caída y 2032)
+  crashSite(rect) {
+    const [x0, z0, x1, z1] = rect, R = this.rand, cx = 136, cz = 90, b = this.B(cx, cz);
+    b.ground(x0 - 6, z0 - 4, x1 + 4, 112, 0.02, [1, 1, 1], L.SCORCH, 6); this.raise([x0, z0, x1, z1], CURB);
+    // restos de los edificios alcanzados
+    this.building(x0, z0, x0 + 8, z0 + 9, 1, 'N', { tint: [0.45, 0.42, 0.4], facade: L.FACADE_C });
+    for (const [x, z, w, h, d] of [[x0 + 14, z0 + 1, 9, 7, 0.4], [x1 - 1, z0 + 6, 0.4, 5, 10], [x0 + 3, z1 - 1, 8, 3, 0.4]]) { b.box(x, 0, z, w, h, d, [0.4, 0.37, 0.35], { layer: L.FACADE_C, tile: [3.5, 3.1] }); this.col(x - w / 2, z - d / 2, x + w / 2, z + d / 2, h); }
+    for (let i = 0; i < 10; i++) this.rubble(x0 + 2 + R() * (x1 - x0 - 4), z0 + 2 + R() * (z1 - z0 + 14), 0.8 + R() * 0.8);
+    const M = m4.create(); M[12] = cx; M[13] = 0.1; M[14] = cz + 2; m4.rotY(M, M, -0.6); this.B(cx, cz + 2).appendT(buildPlaneWreck(this.old), M);
+    for (const [x, z, w, d] of [[cx - 2, cz + 2, 10, 6], [cx + 7, cz + 10, 6, 6], [cx - 9, cz - 5, 6, 5], [cx + 12, cz + 13, 3, 3]]) this.col(x - w / 2, z - d / 2, x + w / 2, z + d / 2, 3);
+    if (this.old) { for (let i = 0; i < 8; i++) this.bush(x0 + R() * (x1 - x0 + 6), z0 + R() * (z1 - z0 + 18), 1.2 + R()); this.tree(cx + 10, cz - 6, 6, 0.8); this.spots.push({ type: 'zspawn', pos: [cx + 4, CURB, cz - 8], yaw: 0 }); }
+    else for (const [x, z] of [[cx - 3, cz + 1], [cx + 6, cz + 9], [cx - 9, cz - 4], [cx + 2, cz + 14], [cx - 14, cz + 8]]) { this.lights.push({ pos: [x, 2.5, z], radius: 18, color: [4, 1.7, 0.5], kind: 'fire' }); this.bulbs.push({ pos: [x, 1.2, z], size: [1.6, 1.4, 1.6], kind: 'fire' }); }
+    this.crashPos = [cx, 0, cz];
+    this.mapShapes.push({ rect: [x0, z0, x1, z1], kind: 'crash', name: 'Zona del impacto' });
   }
   station() {
     const S = STATION, [bx0, bz0, bx1, bz1] = S.building, cx = (bx0 + bx1) / 2, b = this.B(cx, 128);
@@ -449,7 +519,7 @@ export class World {
     this.bench(-22, 126, 0); this.bench(18, 126, 0); this.bench(22, 132, Math.PI);
     this.wallPanel(25, 137.6, 8, 3, 0, L.POSTERS); this.wallPanel(-28, 123, 6, 3, 0, L.POSTERS);
     for (let i = 0; i < 5; i++) b.box(-10 + this.rand() * 25, CURB, 125 + this.rand() * 10, 0.6, 0.4, 0.35, [[0.3, 0.2, 0.15], [0.15, 0.2, 0.35], [0.5, 0.1, 0.1]][i % 3], { layer: L.FABRIC, rot: this.rand() * 3 }); // maletas abandonadas
-    this.lights.push({ pos: [-12, 5.5, 130], radius: 14, color: [1.2, 1.5, 1.3], kind: 'indoor', flicker: true }); this.bulbs.push({ pos: [-12, 6.2, 130], size: [1.4, 0.08, 0.2], kind: 'indoor', flicker: true });
+    this.lights.push({ pos: [-12, 5.5, 130], radius: 14, color: [1.2, 1.5, 1.3], kind: 'indoor', flicker: this.old }); this.bulbs.push({ pos: [-12, 6.2, 130], size: [1.4, 0.08, 0.2], kind: 'indoor', flicker: this.old });
     // andenes y vía
     const [p0, p1] = [S.platformN, S.platformS];
     for (const p of [p0, p1]) { const pcx = (p[0] + p[2]) / 2, pcz = (p[1] + p[3]) / 2; this.B(pcx, pcz).box(pcx, 0, pcz, p[2] - p[0], PLAT, p[3] - p[1], [0.9, 0.9, 0.88], { layers: { top: L.CONCRETE, side: L.CONCRETE }, tile: [4, 4] }); this.raise(p, PLAT); const ez = p === p0 ? p[3] - 0.4 : p[1] + 0.4; this.B(pcx, ez).box(pcx, PLAT, ez, p[2] - p[0], 0.01, 0.3, [0.95, 0.8, 0.1], { faces: { front: false, back: false, left: false, right: false } }); }
@@ -460,7 +530,7 @@ export class World {
     this.B(-10, 141).box(-10, 4.3, 141.5, 110, 0.15, 6, [0.5, 0.52, 0.55], { layer: L.RUST });
     for (let x = -50; x <= 30; x += 20) this.lamp(x, 144.5, 0, false, this.rand() < 0.6);
     // tren abandonado (3 coches)
-    for (let i = 0; i < 3; i++) {
+    if (this.old) for (let i = 0; i < 3; i++) {
       const x = -80 + i * 23, bb = this.B(x, tz);
       bb.box(x, 0.6, tz, 22, 3.4, 3.0, [1, 1, 1], { layers: { side: L.TRAIN, top: L.RUST }, tile: [6, 3.4], aoBottom: 0.7 });
       bb.box(x, 4.0, tz, 21.5, 0.25, 2.6, [0.55, 0.55, 0.58], { layer: L.RUST });

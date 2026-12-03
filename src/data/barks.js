@@ -13,6 +13,10 @@ export const CIVILIAN_BARKS = {
   greet: ['¿Qué pasa, Salex?', 'Ey, campeón.', 'Buenas, chaval.', 'Salex, ¿todo bien?'],
   fear: ['Ese es el que trabaja para Gratrock…', 'No le mires, no le mires.'],
   recovered: ['Ay, mi cabeza…', 'Me cago en… ¿qué ha pasado?'],
+  panicLines: ['¡Mi hija está en el cole!', '¡No hay cobertura!', '¿Dónde está la ambulancia?', '¡Ha caído en las casas de Joan Carles!', '¡Dios mío, Dios mío!', '¡Paco! ¡Paco, contesta!'],
+  morning: ['Bon dia.', 'Un cortado, cuando puedas.', '¿Has visto el partido de ayer?', 'Qué frío hace hoy, ¿eh?', 'Corre, que pierdes el bus.', 'Hoy hay mercado en la plaza.'],
+  phoneNews: ['¿Has visto lo de los hospitales?', 'Dicen que en Bellvitge ha pasado algo raro.', 'Mi cuñada es enfermera y no le dejan salir.'],
+  skyLook: ['¿Pero qué coño es eso?', '¡Mira el avión!', '¡Va muy bajo!', '¡Que se cae, que se cae!'],
 };
 
 export const SALEX_BARKS = {

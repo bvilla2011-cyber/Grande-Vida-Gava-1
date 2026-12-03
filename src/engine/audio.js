@@ -48,6 +48,7 @@ export class AudioEngine {
     const len = c.sampleRate * 2; this.noise = c.createBuffer(1, len, c.sampleRate);
     const d = this.noise.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
     try { const r = await fetch('assets/audio/voices/manifest.json'); if (r.ok) { const j = await r.json(); (j.files || []).forEach((f) => this.manifest.add(f)); this.voiceDur = j.durations || {}; } } catch (e) { /* sin manifiesto */ }
+    this.preloadVoices();
   }
   applyVolumes() {
     if (!this.ctx) return; const v = this.volumes;
@@ -75,11 +76,33 @@ export class AudioEngine {
     const prof = opts.profile || VOICE_PROFILES[speaker] || civilianProfile(hashStr(speaker), false);
     return this.murmur(prof, text, opts.pos, opts.volume ?? 1);
   }
-  // duración real del archivo (manifest.json → durations) para que subtítulos y diálogos esperen lo justo
+  // Voces reales: se descargan y decodifican en memoria (AudioBuffer). Así suenan en móvil y en cualquier
+  // dominio (un <audio> conectado a WebAudio queda mudo si el archivo viene de otro origen o sin gesto del usuario).
+  loadVoice(url) {
+    this.voiceBuf = this.voiceBuf || new Map();
+    if (!this.voiceBuf.has(url)) {
+      const p = fetch(url).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+        .then((ab) => new Promise((res, rej) => { const q = this.ctx.decodeAudioData(ab, res, rej); if (q && q.then) q.then(res, rej); }))
+        .catch((e) => { console.warn('Voz no disponible:', url, e); this.voiceBuf.delete(url); return null; });
+      this.voiceBuf.set(url, p);
+    }
+    return this.voiceBuf.get(url);
+  }
+  async preloadVoices() {
+    const list = [...this.manifest]; let i = 0;
+    const worker = async () => { while (i < list.length) { const f = list[i++]; await this.loadVoice('assets/audio/voices/' + f); } };
+    await Promise.all([worker(), worker(), worker(), worker()]);
+  }
   playFile(url, pos, duration = 3, volume = 1) {
-    const a = new Audio(url); const src = this.ctx.createMediaElementSource(a); const g = this.ctx.createGain(); g.gain.value = volume;
-    src.connect(g); g.connect(this.spatial(pos, 'voice', 25)); a.play().catch(() => {});
-    return { duration, el: a, stop() { a.pause(); } };
+    const c = this.ctx, g = c.createGain(); g.gain.value = volume; g.connect(this.spatial(pos, 'voice', 25));
+    let src = null, stopped = false;
+    if (c.state === 'suspended') c.resume();
+    this.loadVoice(url).then((buf) => {
+      if (stopped) return;
+      if (!buf) return; // si falla la descarga se queda el subtítulo
+      src = c.createBufferSource(); src.buffer = buf; src.connect(g); src.start();
+    });
+    return { duration, stop() { stopped = true; try { src && src.stop(); } catch (e) { /* ya parado */ } } };
   }
   murmur(prof, text, pos, volume = 1) {
     const c = this.ctx, t0 = c.currentTime + 0.03, out = this.spatial(pos, 'voice', 22);

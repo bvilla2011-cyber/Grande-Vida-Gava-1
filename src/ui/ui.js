@@ -174,7 +174,7 @@ export class UI {
 
   mainMenu(hasSave) {
     this.show(false);
-    this.openOverlay(`<div class="menu mx-menu"><div class="mx">${decorHTML({ dense: true })}</div>
+    this.openOverlay(`<div class="menu mx-menu"><div class="mx">${decorHTML({ lite: true })}</div>
       <div class="mx-left">${logoHTML(true)}
       <div class="items">
         ${hasSave ? '<button class="mi" data-a="continue">Continuar</button>' : ''}

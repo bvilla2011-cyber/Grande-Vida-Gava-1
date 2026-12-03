@@ -33,10 +33,12 @@ export function logoHTML(small = false) {
   </div>`;
 }
 
-export function decorHTML({ posters = true, dense = true } = {}) {
+export function decorHTML({ posters = true, dense = true, lite = false } = {}) {
   const ticker = 'GAVÀ 2032 ★ NO SURTIS DE NIT ★ EL PAKI OBERT ★ GIMNÀS GRATROCK ★ COMBOI 3 ★ R2 SUD ★ BICHOS FORA ★ GRANDE VIDA ★ ';
   const p = posters ? POSTERS.slice(0, dense ? 6 : 3).map(([t, s, c, r, x, y], i) =>
     `<div class="mx-poster ${c}" style="--r:${r}deg;left:${x};top:${y};--d:${i * 0.07}s"><b>${esc(t)}</b><i>${esc(s)}</i><u class="tape t1"></u><u class="tape t2"></u></div>`).join('') : '';
+  if (lite) return `<div class="mx-bg"><div class="mx-panot"></div><div class="mx-glow"></div></div>
+    <div class="mx-tape bot"><div class="mx-marq rev"><span>${ticker.repeat(4)}</span></div></div>`;
   return `<div class="mx-bg"><div class="mx-panot"></div><div class="mx-dots"></div><div class="mx-glow"></div></div>
     ${p}
     <div class="mx-stamp"><span>GAVÀ · 08850 · 2032 · GAVÀ · 08850 · 2032 ·</span></div>

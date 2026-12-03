@@ -38,7 +38,25 @@ Requisitos: navegador con WebGL2 y una gráfica dedicada o integrada reciente. S
 | Tab · M · J · K | Inventario · Mapa · Misiones · Personaje y habilidades |
 | Esc · F5 | Pausa · Guardado rápido (fuera de misión) |
 
-Todos los controles se pueden reasignar en Ajustes. Mando compatible (LB/RB golpes, LT guardia, RT correr, A saltar, B esquivar, X interactuar). Si el navegador no deja capturar el ratón, mantén pulsado y arrastra para mirar, o usa las flechas.
+Todos los controles de teclado se pueden reasignar en Ajustes. Si el navegador no deja capturar el ratón, mantén pulsado y arrastra para mirar, o usa las flechas.
+
+### Mando (Xbox, PlayStation o compatible; también en móvil/tablet por Bluetooth)
+
+| Botón | Acción |
+|---|---|
+| Stick izq. · Stick der. | Moverse · Mirar |
+| RB / R1 · LB / L1 | Directo · Jab |
+| Stick izq. a un lado + RB/LB | Gancho |
+| Y / Triángulo | Uppercut |
+| LT / L2 (mantener) · RT / R2 | Guardia · Correr |
+| B / Círculo (+ stick a la izquierda) | Esquivar derecha (izquierda) |
+| A / Cruz · X / Cuadrado | Saltar y pasar diálogos/cinemáticas · Interactuar |
+| Cruceta ← · → | Empujón · Personaje |
+| Cruceta ↑ · ↓ | Inventario · Misiones |
+| Start · Select | Pausa · Mapa |
+| L3 | Agacharse |
+
+En menús: cruceta o stick para moverte, A para aceptar, B para volver.
 
 ## Línea temporal y épocas
 

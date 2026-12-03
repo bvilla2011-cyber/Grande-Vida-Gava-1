@@ -118,3 +118,5 @@ select, input { pointer-events: auto; } select { background: #222; color: #fff; 
 #esalert.show { top: 18px; } #esalert b { display: block; color: #c8102e; letter-spacing: 1px; margin-bottom: 3px; }
 .paper.note { width: 420px; transform: rotate(-1.5deg); background: #fbf8ec; font: 24px/1.5 'Segoe Print', 'Comic Sans MS', cursive; color: #1d2a6b; padding: 30px; } .paper.note .sig { text-align: right; }
 .paper.photo.big { width: 460px; } .paper.photo.big .pic { height: 300px; } .photo-ov { filter: sepia(0.25); }
+
+#ui [data-a]:focus, #ui input:focus, #ui select:focus { outline: 3px solid #ffcc33; outline-offset: 2px; }

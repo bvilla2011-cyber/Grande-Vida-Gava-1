@@ -46,7 +46,7 @@ export class Player extends Actor {
     if (free && inp.hit('jump') && this.onGround && !this.crouching) { this.vy = 6.2; this.onGround = false; }
     // acciones de combate
     if (free && this.canAct) {
-      const strafe = inp.down('left') || inp.down('right'), low = this.crouching;
+      const strafe = inp.down('left') || inp.down('right') || inp.padStrafe(), low = this.crouching || inp.padUpper();
       const kindFor = (side) => low ? 'uppercut' : strafe ? 'hook' : side === 'L' ? 'jab' : 'cross';
       for (const side of ['L', 'R']) if (inp.punch(side)) { const k = kindFor(side); if (attack(g, this, k, side)) { this.vmStart(k, side); this.combatT = 6; this.fovKick = 0.04; } }
       if (inp.hit('push')) { if (attack(g, this, 'push', 'L')) { this.vmStart('push', 'L'); this.combatT = 6; } }

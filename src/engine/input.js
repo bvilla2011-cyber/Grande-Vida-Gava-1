@@ -36,7 +36,9 @@ export class Input {
   unlock() { if (document.pointerLockElement) document.exitPointerLock(); }
   down(action) { return this.enabled && (this.keys.has(this.bindings[action]) || (action === 'sprint' && this.keys.has('ShiftRight')) || (action === 'crouch' && this.keys.has('KeyC')) || this.padDown(action)); }
   hit(action) { return this.enabled && (this.pressed.has(this.bindings[action]) || (action === 'crouch' && this.pressed.has('KeyC')) || this.padHit(action)); }
-  punch(side) { const b = side === 'L' ? 0 : 2; return this.enabled && (this.mouse.clicked.has(b) || this.padHit(side === 'L' ? 'punchL' : 'punchR')); }
+  punch(side) { const b = side === 'L' ? 0 : 2; return this.enabled && (this.mouse.clicked.has(b) || this.padHit(side === 'L' ? 'punchL' : 'punchR') || (side === 'R' && this.padHit('upper'))); }
+  padUpper() { return this.padHit('upper'); }
+  padStrafe() { return Math.abs(this.pad.axes[0] || 0) > 0.55; }
   axis() {
     let x = (this.down('right') ? 1 : 0) - (this.down('left') ? 1 : 0), y = (this.down('forward') ? 1 : 0) - (this.down('back') ? 1 : 0);
     const a = this.pad.axes; if (Math.abs(a[0]) > 0.2) x = a[0]; if (Math.abs(a[1]) > 0.2) y = -a[1];
@@ -50,9 +52,9 @@ export class Input {
     return this.enabled ? [dx, dy] : [0, 0];
   }
   // Mando estándar: A=salto, B=esquivar, X=interactuar, Y=empujón, LB/RB=golpes, LT=guardia, RT=correr, Start=pausa
-  static PAD = { jump: 0, dodgeR: 1, interact: 2, push: 3, punchL: 4, punchR: 5, guard: 6, sprint: 7, map: 8, pause: 9, crouch: 10, inventory: 12, missions: 13 };
+  static PAD = { jump: 0, dodge: 1, interact: 2, upper: 3, punchL: 4, punchR: 5, guard: 6, sprint: 7, map: 8, pause: 9, crouch: 10, inventory: 12, missions: 13, push: 14, stats: 15 };
   padDown(a) { const i = Input.PAD[a]; return i !== undefined && !!this.pad.buttons[i]; }
-  padHit(a) { const i = Input.PAD[a]; return i !== undefined && !!this.pad.buttons[i] && !this.pad.prev[i]; }
+  padHit(a) { if (a === 'dodgeL' || a === 'dodgeR') { const i = Input.PAD.dodge, x = this.pad.axes[0] || 0; return !!this.pad.buttons[i] && !this.pad.prev[i] && (a === 'dodgeL' ? x < -0.3 : x >= -0.3); } const i = Input.PAD[a]; return i !== undefined && !!this.pad.buttons[i] && !this.pad.prev[i]; }
   poll() {
     const pads = navigator.getGamepads ? navigator.getGamepads() : []; const p = pads && [...pads].find((x) => x);
     this.pad.prev = this.pad.buttons;

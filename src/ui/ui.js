@@ -6,6 +6,7 @@ import { PAD_LABELS, ACTION_LABELS } from '../engine/input.js';
 import { MISSIONS, ORDER, UPCOMING } from '../data/missions.js';
 import { BOUNDS, ZONES, zoneAt, POI } from '../world/mapData.js';
 import { clamp } from '../engine/math.js';
+import { loaderHTML, runLoader, nextPaint, logoHTML, decorHTML } from './maxi.js';
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
@@ -173,19 +174,25 @@ export class UI {
 
   mainMenu(hasSave) {
     this.show(false);
-    this.openOverlay(`<div class="menu">
-      <div class="logo"><div class="l1">GVG 1</div><div class="l2">GRANDE VIDA GAVÀ</div></div>
+    this.openOverlay(`<div class="menu mx-menu"><div class="mx">${decorHTML({ dense: true })}</div>
+      <div class="mx-left">${logoHTML(true)}
       <div class="items">
         ${hasSave ? '<button class="mi" data-a="continue">Continuar</button>' : ''}
         <button class="mi" data-a="new">Nueva partida</button>${hasSave ? '<button class="mi" data-a="prologue">Repetir prólogo</button>' : ''}<button class="mi" data-a="load">Cargar partida</button>
         <button class="mi" data-a="settings">Ajustes</button><button class="mi" data-a="credits">Créditos</button><button class="mi" data-a="quit">Salir</button>
-      </div><div class="foot">«En Gavà ya no manda la ley. Manda el que queda de pie».</div></div>`, { cls: 'main', onAction: (a) => this.g.menuAction(a) });
+      </div></div><div class="foot">«En Gavà ya no manda la ley. Manda el que queda de pie».</div></div>`, { cls: 'main', onAction: (a) => this.g.menuAction(a) });
   }
   pauseMenu() {
-    this.openOverlay(`<div class="menu small"><div class="logo"><div class="l1 s">PAUSA</div></div><div class="items">
+    this.openOverlay(`<div class="menu small mx-pause"><u class="tape t1"></u><u class="tape t2"></u><div class="mx-ptitle">PAUSA</div><div class="mx-psub">GVG 1 · GRANDE VIDA GAVÀ</div><div class="items">
       <button class="mi" data-a="resume">Continuar</button><button class="mi" data-a="save">Guardar partida</button><button class="mi" data-a="load">Cargar partida</button>
       <button class="mi" data-a="missions">Misiones</button><button class="mi" data-a="map">Mapa</button><button class="mi" data-a="settings">Ajustes</button><button class="mi" data-a="quitMenu">Salir al menú principal</button></div></div>`,
       { cls: 'pause', onAction: (a) => this.g.menuAction(a) });
+  }
+  // pantalla de carga (al empezar, cargar o repetir el prólogo)
+  async loading(title = 'LEVANTANDO GAVÀ') {
+    const holder = document.createElement('div'); holder.innerHTML = loaderHTML(title); const node = holder.firstElementChild; node.style.zIndex = 60;
+    document.body.appendChild(node); const run = runLoader(node); await nextPaint();
+    return { async done() { await run.finish(); node.classList.add('gone'); setTimeout(() => node.remove(), 550); } };
   }
   credits() {
     this.openOverlay(`<div class="credits"><h1>GVG 1</h1><h3>Grande Vida Gavà</h3><p class="by">by @bvilla</p>

@@ -270,7 +270,8 @@ export class Game {
   }
   // Nueva partida = prólogo (2026). replay: repetir el prólogo sin tocar la campaña (guarda en su propia ranura)
   async newGame(replay = false) {
-    this.replayPrologue = replay; this.resetWorld(); this.ui.closeOverlay(); this.ui.show(true); this.mode = 'playing'; this.input.lock();
+    const ld = await this.ui.loading(replay ? 'REPITIENDO EL PRÓLOGO' : 'LEVANTANDO GAVÀ'); this.ui.closeOverlay();
+    this.replayPrologue = replay; this.resetWorld(); await ld.done(); this.ui.closeOverlay(); this.ui.show(true); this.mode = 'playing'; this.input.lock();
     this.audio.startAmbience(); this.time_.day = 1;
     this.missions.start('m0', 0);
   }
@@ -284,7 +285,8 @@ export class Game {
   async loadSlot(slot, silent = false) {
     let res; try { res = await this.saves.load(slot); } catch (e) { this.ui.flash(e.message, 'bad'); return; }
     if (!res) { this.ui.flash('Ranura vacía', 'bad'); return; }
-    const d = res.data; this.resetWorld(); this.setEra(d.era || '2032', true); this.replayPrologue = slot === 'prologo';
+    const ld = silent ? null : await this.ui.loading('CARGANDO PARTIDA'); this.ui.closeOverlay();
+    const d = res.data; this.resetWorld(); this.setEra(d.era || '2032', true); if (ld) ld.done(); this.replayPrologue = slot === 'prologo';
     this.prog.fromJSON(d.prog); this.wearOutfit(this.prog.outfit); this.player.refreshStats();
     Object.assign(this.flags, d.flags); Object.assign(this.decisions, d.decisions); this.memory = d.memory || {}; this.state = d.state || this.state;
     this.time_.hour = d.time.hour; this.time_.day = d.time.day; this.time_.weather.rain = d.time.rain || 0; this.time = d.gameTime || 0; this.playtime = d.playtime || 0;

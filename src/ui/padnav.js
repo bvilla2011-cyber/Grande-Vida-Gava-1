@@ -8,7 +8,7 @@ export class PadNav {
     const loop = (t) => { this.tick(t); requestAnimationFrame(loop); };
     requestAnimationFrame(loop);
   }
-  pad() { const ps = navigator.getGamepads ? navigator.getGamepads() : []; return ps && [...ps].find((p) => p); }
+  pad() { return this.g.input.getPad(); }
   items() {
     const root = document.getElementById('ui'); if (!root) return [];
     return [...root.querySelectorAll('[data-a], input[type=range], select')].filter((e) => e.offsetParent !== null && !e.disabled && getComputedStyle(e).visibility !== 'hidden');
@@ -16,9 +16,10 @@ export class PadNav {
   active() { return this.g.mode !== 'playing' || !!this.g.ui?.overlay; }
   tick(t) {
     const p = this.pad(); if (!p) { this.prev = []; return; }
-    const b = p.buttons.map((x) => x.pressed), hit = (i) => b[i] && !this.prev[i];
-    const ay = p.axes[1] || 0, ax = p.axes[0] || 0;
-    const dir = b[12] || ay < -0.5 ? -1 : b[13] || ay > 0.5 ? 1 : 0, side = b[14] || ax < -0.5 ? -1 : b[15] || ax > 0.5 ? 1 : 0;
+    const inp = this.g.input, C = inp.cfg, b = p.buttons.map((x) => x.pressed || x.value > 0.55), hit = (i) => b[i] && !this.prev[i];
+    const rx = (i) => p.axes[i] || 0, ay = rx(C.axes.ly), ax = rx(C.axes.lx);
+    const B = C.btn, dir = b[B.dpadU] || ay < -0.5 ? -1 : b[B.dpadD] || ay > 0.5 ? 1 : 0, side = b[B.dpadL] || ax < -0.5 ? -1 : b[B.dpadR] || ax > 0.5 ? 1 : 0;
+    if (inp.padListen || inp.padListenAxis) { this.prev = b; return; } // se está asignando un botón
     if (this.g.mode !== this.lastMode) { this.lastMode = this.g.mode; this.modeT = performance.now(); }
     const settled = performance.now() - (this.modeT || 0) > 300;
     if (this.active()) {
@@ -42,13 +43,13 @@ export class PadNav {
           el.selectedIndex = Math.max(0, Math.min(el.options.length - 1, el.selectedIndex + side)); el.dispatchEvent(new Event('change', { bubbles: true }));
         }
         this.lastSide = side;
-        if (hit(0) && el && settled) el.click();
+        if (hit(B.jump) && el && settled) el.click();
       }
-      if (settled && (hit(1) || (hit(9) && this.g.mode === 'paused'))) dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' }));
+      if (settled && (hit(B.dodge) || (hit(B.pause) && this.g.mode === 'paused'))) dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' }));
     } else {
       // en juego: A o X pasan las frases de los diálogos y las cinemáticas
-      if ((hit(0) || hit(2)) && this.g.dialogueActive) this.g.director.skip = true;
-      if (hit(0) && document.getElementById('skiphint')?.style.display === 'block') this.g.director.cineSkip = true;
+      if ((hit(B.jump) || hit(B.interact)) && this.g.dialogueActive) this.g.director.skip = true;
+      if (hit(B.jump) && document.getElementById('skiphint')?.style.display === 'block') this.g.director.cineSkip = true;
     }
     this.prev = b;
   }

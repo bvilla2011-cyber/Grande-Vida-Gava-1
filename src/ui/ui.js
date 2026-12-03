@@ -2,7 +2,7 @@
 import { SPEAKERS } from '../data/dialogues.js';
 import { ITEMS, ATTRS, SKILLS, OUTFITS } from '../game/progression.js';
 import { SLOTS, SLOT_NAMES } from '../game/save.js';
-import { ACTION_LABELS } from '../engine/input.js';
+import { PAD_LABELS, ACTION_LABELS } from '../engine/input.js';
 import { MISSIONS, ORDER, UPCOMING } from '../data/missions.js';
 import { BOUNDS, ZONES, zoneAt, POI } from '../world/mapData.js';
 import { clamp } from '../engine/math.js';
@@ -137,7 +137,7 @@ export class UI {
     o.onclick = (e) => { const b = e.target.closest('[data-a]'); if (b && opts.onAction) { this.g.audio.ui('click'); opts.onAction(b.dataset.a, b); } };
     this.g.input.unlock();
   }
-  closeOverlay() { const o = $('#overlay', this.root); o.className = ''; o.innerHTML = ''; const was = this.overlay; this.overlay = null; return was; }
+  closeOverlay() { this.stopPadLive && this.stopPadLive(); const o = $('#overlay', this.root); o.className = ''; o.innerHTML = ''; const was = this.overlay; this.overlay = null; return was; }
   get overlayOpen() { return !!this.overlay; }
 
   mainMenu(hasSave) {
@@ -169,6 +169,31 @@ export class UI {
       ${slots.map((s) => `<div class="slot ${list[s] ? '' : 'empty'}" data-a="${s}">${list[s]?.thumb ? `<img src="${list[s].thumb}">` : '<div class="noimg"></div>'}<div><div class="sn">${SLOT_NAMES[s]}</div><div class="smeta">${fmt(list[s])}</div></div></div>`).join('')}
       <button class="btn" data-a="back">Volver</button></div>`, { onAction: (a) => (a === 'back' ? this.g.backFromSub() : this.g.slotAction(mode, a, list[a])) });
   }
+  padSettings() {
+    const inp = this.g.input, c = inp.cfg;
+    const rows = Object.keys(PAD_LABELS).map((k) => `<div class="bind"><span>${PAD_LABELS[k]}</span><button class="btn sm" data-a="padBtn:${k}">Botón ${c.btn[k]}</button></div>`).join('');
+    this.openOverlay(`<div class="settings"><h2>Configurar mando</h2>
+      <p class="note" id="padStatus">Buscando mando… pulsa cualquier botón del mando.</p>
+      <div class="cols"><div><h4>Botones</h4><div class="binds">${rows}</div></div>
+      <div><h4>Sticks y ajustes</h4>
+        <div class="bind"><span>Stick izq. (X, Y)</span><b>ejes ${c.axes.lx}, ${c.axes.ly}</b></div><div class="bind"><span>Stick der. (X, Y)</span><b>ejes ${c.axes.rx}, ${c.axes.ry}</b></div>
+        <button class="btn sm" data-a="padAxes">Detectar sticks</button>
+        <label class="row"><span>Zona muerta</span><input type="range" data-pk="dead" min="0.05" max="0.5" step="0.01" value="${c.dead}"><b class="v">${c.dead}</b></label>
+        <label class="row"><span>Sensibilidad de la cámara</span><input type="range" data-pk="sens" min="0.3" max="3" step="0.05" value="${c.sens}"><b class="v">${c.sens}</b></label>
+        <label class="row"><span>Invertir eje Y</span><input type="checkbox" data-pk="invertY" ${c.invertY ? 'checked' : ''}></label>
+        <h4>Prueba en vivo</h4><div id="padLive" class="note">—</div>
+        <button class="btn sm" data-a="padReset">Restablecer mando</button></div></div>
+      <button class="btn" data-a="padBack">Volver</button></div>`, { cls: 'padcfg', onAction: (a, el) => { this.stopPadLive(); this.g.settingsAction(a, el); } });
+    $('#overlay', this.root).oninput = (e) => { const k = e.target.dataset.pk; if (!k) return; const v = e.target.type === 'checkbox' ? e.target.checked : +e.target.value; inp.cfg[k] = v; this.g.settings.pad = JSON.parse(JSON.stringify(inp.cfg)); this.g.saves.saveSettings(this.g.settings); const b = e.target.parentElement.querySelector('.v'); if (b) b.textContent = e.target.value; };
+    this.stopPadLive(); this.padLive = setInterval(() => {
+      const P = inp.pad, st = document.getElementById('padStatus'), lv = document.getElementById('padLive'); if (!st || !lv) return this.stopPadLive();
+      if (!inp.padListen && !inp.padListenAxis) st.textContent = P.connected ? `Mando detectado: ${P.id.slice(0, 60)}${P.mapping === 'standard' ? ' (estándar)' : ' (no estándar: asigna los botones si no responde bien)'}` : 'No se detecta ningún mando. Pulsa un botón del mando; si sigue sin aparecer, reconéctalo por Bluetooth.';
+      const on = P.buttons.map((b, i) => b ? i : -1).filter((i) => i >= 0);
+      lv.textContent = `Botones pulsados: ${on.length ? on.join(', ') : '—'} · Stick izq: ${P.axes[0].toFixed(2)}, ${P.axes[1].toFixed(2)} · Stick der: ${P.axes[2].toFixed(2)}, ${P.axes[3].toFixed(2)}`;
+    }, 120);
+  }
+  stopPadLive() { if (this.padLive) { clearInterval(this.padLive); this.padLive = null; } }
+  padPrompt(msg) { const st = document.getElementById('padStatus'); if (st) st.innerHTML = `<b style="color:#ffcc33">${msg}</b> <button class="btn sm" data-a="padCancel">Cancelar</button>`; }
   settings() {
     const s = this.g.settings, b = this.g.input.bindings;
     this.openOverlay(`<div class="settings"><h2>Ajustes</h2><div class="cols">
@@ -184,7 +209,7 @@ export class UI {
         <label class="row"><span>Invertir eje Y</span><input type="checkbox" data-k="invertY" ${s.invertY ? 'checked' : ''}></label>
         <div class="binds">${Object.keys(ACTION_LABELS).map((k) => `<div class="bind"><span>${ACTION_LABELS[k]}</span><button class="btn sm" data-a="bind:${k}">${esc(this.g.input.keyName(b[k]))}</button></div>`).join('')}
         <div class="bind"><span>Golpe izquierdo / derecho</span><span class="k">Clic izq. / Clic der.</span></div><div class="bind"><span>Gancho / Uppercut</span><span class="k">A·D + clic / Ctrl·C + clic</span></div></div>
-        <button class="btn sm" data-a="resetBinds">Restablecer controles</button><p class="note">Mando compatible: LB/RB golpes, LT guardia, RT correr, A saltar, B esquivar, X interactuar.</p></div></div>
+        <button class="btn sm" data-a="padSettings">🎮 Configurar mando</button> <button class="btn sm" data-a="resetBinds">Restablecer controles</button><p class="note">¿Tu mando no responde bien? Pulsa «Configurar mando» y asigna cada botón.</p></div></div>
       <button class="btn" data-a="back">Volver</button></div>`, { onAction: (a, el) => this.g.settingsAction(a, el) });
     $('#overlay', this.root).oninput = (e) => { const k = e.target.dataset.k; if (k) this.g.setSetting(k, e.target.type === 'checkbox' ? e.target.checked : e.target.tagName === 'SELECT' ? e.target.value : +e.target.value); const v = e.target.parentElement.querySelector('.v'); if (v) v.textContent = e.target.value; };
   }

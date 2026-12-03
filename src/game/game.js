@@ -24,7 +24,7 @@ import { GRATROCK_IDLE, SHOP_LINES, M1 } from '../data/dialogues.js';
 import { SALEX_BARKS } from '../data/barks.js';
 
 const QUALITY = { low: { shadows: 1024, renderScale: 0.7, drawDistance: 160 }, medium: { shadows: 2048, renderScale: 0.85, drawDistance: 210 }, high: { shadows: 2048, renderScale: 1, drawDistance: 260 }, ultra: { shadows: 4096, renderScale: 1, drawDistance: 320 } };
-const DEFAULT_SETTINGS = { quality: 'high', shadows: 2048, renderScale: 1, drawDistance: 260, showFps: false, vol_master: 0.8, vol_music: 0.5, vol_sfx: 0.9, vol_voice: 1, sensitivity: 1, invertY: false, bindings: { ...DEFAULT_BINDINGS } };
+const DEFAULT_SETTINGS = { quality: 'high', shadows: 2048, renderScale: 1, drawDistance: 260, showFps: false, vol_master: 0.8, vol_music: 0.5, vol_sfx: 0.9, vol_voice: 1, sensitivity: 1, invertY: false, bindings: { ...DEFAULT_BINDINGS }, pad: null };
 
 export class Game {
   constructor(canvas) {
@@ -238,6 +238,12 @@ export class Game {
     if (a === 'back') { this.saves.saveSettings(this.settings); return this.backFromSub(); }
     if (a === 'fullscreen') { if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {}); else document.exitFullscreen?.(); return; }
     if (a === 'resetBinds') { this.settings.bindings = { ...DEFAULT_BINDINGS }; this.applySettings(); return this.ui.settings(); }
+    if (a === 'padSettings') return this.ui.padSettings();
+    if (a === 'padBack') return this.ui.settings();
+    if (a === 'padReset') { this.settings.pad = null; this.applySettings(); this.saves.saveSettings(this.settings); return this.ui.padSettings(); }
+    if (a.startsWith('padBtn:')) { const k = a.slice(7); el.textContent = 'Pulsa un botón…'; this.input.padListen = (i) => { const c = this.input.cfg; c.btn[k] = i; this.settings.pad = JSON.parse(JSON.stringify(c)); this.saves.saveSettings(this.settings); this.ui.padSettings(); }; return; }
+    if (a === 'padAxes') { const steps = [['lx', 'Mueve el stick IZQUIERDO a la derecha'], ['ly', 'Mueve el stick IZQUIERDO hacia abajo'], ['rx', 'Mueve el stick DERECHO a la derecha'], ['ry', 'Mueve el stick DERECHO hacia abajo']]; let n = 0; const next = () => { if (n >= steps.length) { this.settings.pad = JSON.parse(JSON.stringify(this.input.cfg)); this.saves.saveSettings(this.settings); return this.ui.padSettings(); } const [k, msg] = steps[n++]; this.ui.padPrompt(msg); this.input.padListenAxis = (i) => { this.input.cfg.axes[k] = i; setTimeout(next, 450); }; }; return next(); }
+    if (a === 'padCancel') { this.input.padListen = null; this.input.padListenAxis = null; return this.ui.padSettings(); }
     if (a.startsWith('bind:')) { const k = a.slice(5); el.textContent = 'Pulsa una tecla…'; this.input.listening = (code) => { if (code !== 'Escape') this.settings.bindings[k] = code; this.applySettings(); this.ui.settings(); }; }
   }
   setSetting(k, v) {
@@ -250,7 +256,7 @@ export class Game {
     const s = this.settings, r = this.renderer;
     r.settings.renderScale = s.renderScale; r.settings.drawDistance = s.drawDistance; r.settings.shadows = s.shadows > 0; if (s.shadows > 0 && s.shadows !== r.settings.shadowSize) r.setShadowSize(s.shadows);
     Object.assign(this.audio.volumes, { master: s.vol_master, music: s.vol_music, sfx: s.vol_sfx, voice: s.vol_voice }); this.audio.applyVolumes();
-    this.input.sensitivity = s.sensitivity; this.input.invertY = s.invertY; this.input.bindings = { ...s.bindings };
+    this.input.sensitivity = s.sensitivity; this.input.invertY = s.invertY; this.input.bindings = { ...s.bindings }; this.input.setPadConfig(s.pad);
     document.getElementById('fps').style.display = s.showFps ? 'block' : 'none';
   }
   // ---------- partida ----------

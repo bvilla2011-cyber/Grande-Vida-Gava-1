@@ -58,6 +58,8 @@ Todos los controles de teclado se pueden reasignar en Ajustes. Si el navegador n
 
 En menús: cruceta o stick para moverte, A para aceptar, B para volver.
 
+Si tu mando no responde bien (algunos Bluetooth no son «estándar»): Ajustes → Controles → **Configurar mando**. Ahí ves en vivo qué botones y sticks detecta el navegador, puedes asignar cada acción pulsando el botón que quieras, detectar los sticks, y ajustar zona muerta, sensibilidad e inversión del eje Y. Pulsa un botón del mando para que el navegador lo detecte.
+
 ## Línea temporal y épocas
 
 | Época | Cuándo | Cómo se ve |

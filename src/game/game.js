@@ -18,6 +18,7 @@ import { Population, NAMED, makeNamed } from '../actors/population.js';
 import { Zombie } from '../actors/zombie.js';
 import { LOOKS } from '../actors/looks.js';
 import { UI } from '../ui/ui.js';
+import { WeaponWheel } from '../ui/weapons.js';
 import { Traffic } from '../world/traffic.js';
 import { MISSIONS } from '../data/missions.js';
 import { GRATROCK_IDLE, SHOP_LINES, M1 } from '../data/dialogues.js';
@@ -35,7 +36,7 @@ export class Game {
     this.audio = new AudioEngine(); this.input = new Input(canvas); this.events = new Events(); this.fx = new FX(this);
     this.prog = new Progression(this); this.saves = new SaveSystem(); this.director = new Director(this); this.missions = new MissionManager(this);
     this.npcs = []; this.zombies = []; this.named = {}; this.interacts = []; this.props = {};
-    this.player = new Player(this); this.ui = new UI(this); this.population = new Population(this); this.traffic = new Traffic(this);
+    this.player = new Player(this); this.ui = new UI(this); this.wheel = new WeaponWheel(this); this.population = new Population(this); this.traffic = new Traffic(this);
     this.mode = 'menu'; this.cinematic = null; this.marker = null; this.lookTarget = null; this.dialogueActive = false; this.activeFight = null;
     this.flags = {}; this.decisions = {}; this.memory = {}; this.state = { reputation: 0, rel: { gratrock: 20, vecinos: 0, gollais: -20, contrabandistas: 0 } };
     this.settings = { ...DEFAULT_SETTINGS }; this.fps = 60; this.subStack = [];
@@ -270,7 +271,7 @@ export class Game {
   }
   // Nueva partida = prólogo (2026). replay: repetir el prólogo sin tocar la campaña (guarda en su propia ranura)
   async newGame(replay = false) {
-    const ld = await this.ui.loading(replay ? 'REPITIENDO EL PRÓLOGO' : 'LEVANTANDO GAVÀ'); this.ui.closeOverlay();
+    const ld = await this.ui.loading(replay ? 'Repitiendo el prólogo' : 'Cargando'); this.ui.closeOverlay();
     this.replayPrologue = replay; this.resetWorld(); await ld.done(); this.ui.closeOverlay(); this.ui.show(true); this.mode = 'playing'; this.input.lock();
     this.audio.startAmbience(); this.time_.day = 1;
     this.missions.start('m0', 0);
@@ -285,7 +286,7 @@ export class Game {
   async loadSlot(slot, silent = false) {
     let res; try { res = await this.saves.load(slot); } catch (e) { this.ui.flash(e.message, 'bad'); return; }
     if (!res) { this.ui.flash('Ranura vacía', 'bad'); return; }
-    const ld = silent ? null : await this.ui.loading('CARGANDO PARTIDA'); this.ui.closeOverlay();
+    const ld = silent ? null : await this.ui.loading('Cargando partida'); this.ui.closeOverlay();
     const d = res.data; this.resetWorld(); this.setEra(d.era || '2032', true); if (ld) ld.done(); this.replayPrologue = slot === 'prologo';
     this.prog.fromJSON(d.prog); this.wearOutfit(this.prog.outfit); this.player.refreshStats();
     Object.assign(this.flags, d.flags); Object.assign(this.decisions, d.decisions); this.memory = d.memory || {}; this.state = d.state || this.state;
@@ -310,7 +311,9 @@ export class Game {
   }
   handleKeys() {
     const i = this.input;
+    if (this.wheel.open && (this.mode !== 'playing' || this.cinematic || this.dialogueActive)) this.wheel.close();
     if (this.mode === 'playing' && !this.cinematic) {
+      this.wheel.update(); if (this.wheel.open) return; // la rueda de armas se queda con la entrada
       if (i.hit('pause')) return this.openPause();
       if (i.hit('inventory')) return this.openSub(() => this.ui.inventory());
       if (i.hit('map')) return this.openSub(() => this.ui.map());

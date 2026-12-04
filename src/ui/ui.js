@@ -6,7 +6,8 @@ import { PAD_LABELS, ACTION_LABELS } from '../engine/input.js';
 import { MISSIONS, ORDER, UPCOMING } from '../data/missions.js';
 import { BOUNDS, ZONES, zoneAt, POI } from '../world/mapData.js';
 import { clamp } from '../engine/math.js';
-import { loaderHTML, runLoader, nextPaint, logoHTML, decorHTML } from './maxi.js';
+import { loaderHTML, runLoader, nextPaint, logoHTML, hintsHTML } from './theme.js';
+import { weaponIcon, SLOTS as WSLOTS } from './weapons.js';
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
@@ -20,12 +21,12 @@ export class UI {
       <div id="fade"></div><div id="hurt"></div><div class="lb top"></div><div class="lb bottom"></div>
       <div id="hud">
         <div id="objective"></div><div id="hints"></div>
-        <div id="topright"><div id="money">0 €</div><div id="clock">09:00</div><div id="zone"></div></div>
+        <div id="topright"><div id="money">0 €</div><div id="weapon"></div><div id="clock">09:00</div></div><div id="zone"></div>
         <div id="radar"><canvas width="220" height="220"></canvas></div>
         <div id="prompt"></div><div id="notifs"></div><div id="combo"></div><div id="flash"></div><div id="hitdir"></div><div id="crosshair"></div>
       </div>
       <div id="floating"></div><div id="subs"></div><div id="phone"></div><div id="center"></div><div id="mtitle"></div><div id="overlay"></div>`;
-    this.radar = $('#radar canvas', this.root).getContext('2d');
+    this.radar = $('#radar canvas', this.root).getContext('2d'); setTimeout(() => this.weaponHud(), 0);
     this.mapCanvas = this.renderMap();
   }
   // ---------- HUD ----------
@@ -128,9 +129,11 @@ export class UI {
   drawRadar() {
     const g = this.g, c = this.radar, W = 220, R = 92, cx = W / 2, cy = W / 2, p = g.player, scale = 1.6;
     c.clearRect(0, 0, W, W);
-    c.save(); c.beginPath(); c.arc(cx, cy, R, 0, Math.PI * 2); c.clip(); c.fillStyle = '#1b1d1f'; c.fillRect(0, 0, W, W);
+    c.save(); c.beginPath(); c.arc(cx, cy, R, 0, Math.PI * 2); c.clip(); c.fillStyle = '#18212a'; c.fillRect(0, 0, W, W);
     c.translate(cx, cy); c.rotate(-p.yaw); c.scale(scale / PX, scale / PX);
     c.drawImage(this.mapCanvas, -(p.pos[0] - BOUNDS.x0) * PX, -(p.pos[2] - BOUNDS.z0) * PX);
+    c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'color'; c.fillStyle = '#3d6f96'; c.fillRect(0, 0, W, W); // radar monocromo gris azulado
+    c.globalCompositeOperation = 'source-over'; const vg = c.createRadialGradient(cx, cy, R * 0.55, cx, cy, R); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.55)'); c.fillStyle = vg; c.fillRect(0, 0, W, W);
     c.restore();
     const toR = (x, z) => { const dx = (x - p.pos[0]) * scale, dz = (z - p.pos[2]) * scale, cs = Math.cos(-p.yaw), sn = Math.sin(-p.yaw); return [cx + dx * cs - dz * sn, cy + dx * sn + dz * cs]; };
     // actores
@@ -150,9 +153,10 @@ export class UI {
     // jugador
     c.fillStyle = '#fff'; c.beginPath(); c.moveTo(cx, cy - 8); c.lineTo(cx + 6, cy + 6); c.lineTo(cx, cy + 3); c.lineTo(cx - 6, cy + 6); c.closePath(); c.fill();
     // anillos de salud (izquierda) y resistencia (derecha)
-    const ring = (from, to, frac, col) => { c.lineWidth = 7; c.strokeStyle = 'rgba(0,0,0,0.55)'; c.beginPath(); c.arc(cx, cy, R + 7, from, to); c.stroke(); c.strokeStyle = col; c.beginPath(); c.arc(cx, cy, R + 7, to - (to - from) * clamp(frac, 0, 1), to); c.stroke(); };
-    ring(Math.PI * 0.55, Math.PI * 1.45, p.hp / p.maxHp, p.hp < p.maxHp * 0.25 ? '#ff3b30' : '#4cd964');
-    ring(-Math.PI * 0.45, Math.PI * 0.45, p.sta / p.maxSta, '#3fa9ff');
+    c.lineWidth = 2; c.strokeStyle = 'rgba(0,0,0,0.9)'; c.beginPath(); c.arc(cx, cy, R + 1, 0, 7); c.stroke();
+    const ring = (from, to, frac, col) => { c.lineWidth = 8; c.strokeStyle = 'rgba(10,14,18,0.8)'; c.beginPath(); c.arc(cx, cy, R + 7, from, to); c.stroke(); c.lineWidth = 6; c.strokeStyle = col; c.beginPath(); c.arc(cx, cy, R + 7, to - (to - from) * clamp(frac, 0, 1), to); c.stroke(); };
+    ring(Math.PI * 0.55, Math.PI * 1.45, p.hp / p.maxHp, p.hp < p.maxHp * 0.25 ? (Math.sin(performance.now() / 120) > 0 ? '#d23a2e' : '#7a1d18') : '#6fae4a');
+    ring(-Math.PI * 0.45, Math.PI * 0.45, p.sta / p.maxSta, '#5a9fd6');
     c.fillStyle = 'rgba(255,255,255,0.85)'; c.font = 'bold 11px Arial'; c.textAlign = 'center'; c.fillText('N', cx + Math.sin(-p.yaw) * (R - 10), cy - Math.cos(-p.yaw) * (R - 10) + 4);
   }
   renderMap() {
@@ -174,19 +178,27 @@ export class UI {
 
   mainMenu(hasSave) {
     this.show(false);
-    this.openOverlay(`<div class="menu mx-menu"><div class="mx">${decorHTML({ lite: true })}</div>
-      <div class="mx-left">${logoHTML(true)}
+    this.openOverlay(`<div class="menu iv-menu"><div class="iv-side">${logoHTML()}
       <div class="items">
         ${hasSave ? '<button class="mi" data-a="continue">Continuar</button>' : ''}
         <button class="mi" data-a="new">Nueva partida</button>${hasSave ? '<button class="mi" data-a="prologue">Repetir prólogo</button>' : ''}<button class="mi" data-a="load">Cargar partida</button>
         <button class="mi" data-a="settings">Ajustes</button><button class="mi" data-a="credits">Créditos</button><button class="mi" data-a="quit">Salir</button>
-      </div></div><div class="foot">«En Gavà ya no manda la ley. Manda el que queda de pie».</div></div>`, { cls: 'main', onAction: (a) => this.g.menuAction(a) });
+      </div>${hintsHTML(this.g, [['move', 'Elegir'], ['ok', 'Aceptar']])}</div>
+      <div class="foot">«En Gavà ya no manda la ley. Manda el que queda de pie».</div></div>`, { cls: 'main', onAction: (a) => this.g.menuAction(a) });
   }
   pauseMenu() {
-    this.openOverlay(`<div class="menu small mx-pause"><u class="tape t1"></u><u class="tape t2"></u><div class="mx-ptitle">PAUSA</div><div class="mx-psub">GVG 1 · GRANDE VIDA GAVÀ</div><div class="items">
+    const g = this.g, p = g.player, z = zoneAt(p.pos[0], p.pos[2]), it = g.world.interiorAt(p.pos[0], p.pos[2]);
+    this.openOverlay(`<div class="menu small iv-pause"><div class="iv-bar">${logoHTML('xs')}<div class="iv-crumb">Pausa</div>
+      <div class="iv-info"><span>${esc(g.time_.label())}</span><span>${esc(it ? it.name : z.name)}</span><span class="iv-cash">${g.prog.money} €</span></div></div>
+      <div class="items">
       <button class="mi" data-a="resume">Continuar</button><button class="mi" data-a="save">Guardar partida</button><button class="mi" data-a="load">Cargar partida</button>
-      <button class="mi" data-a="missions">Misiones</button><button class="mi" data-a="map">Mapa</button><button class="mi" data-a="settings">Ajustes</button><button class="mi" data-a="quitMenu">Salir al menú principal</button></div></div>`,
+      <button class="mi" data-a="missions">Misiones</button><button class="mi" data-a="map">Mapa</button><button class="mi" data-a="settings">Ajustes</button><button class="mi" data-a="quitMenu">Salir al menú principal</button></div>
+      ${hintsHTML(g, [['move', 'Elegir'], ['ok', 'Aceptar'], ['back', 'Volver']])}</div>`,
       { cls: 'pause', onAction: (a) => this.g.menuAction(a) });
+  }
+  weaponHud(slot) {
+    const s = slot || WSLOTS.find((x) => x.id === (this.g.player.weapon || 'fists')) || WSLOTS[0], el = $('#weapon', this.root);
+    el.innerHTML = `${weaponIcon(s.id)}<span>${esc(s.name)}</span>`; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
   }
   // pantalla de carga (al empezar, cargar o repetir el prólogo)
   async loading(title = 'LEVANTANDO GAVÀ') {

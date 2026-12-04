@@ -1,0 +1,179 @@
+/* GVG 1 · identidad visual en clave GTA IV
+   Oscuro y sobrio, letra estrecha en mayúsculas, esquinas rectas, línea fina y un único acento azul claro.
+   Se carga después de style.css y unifica HUD, menús, paneles, carga, rueda de armas y pantallas de misión. */
+:root {
+  --iv-font: "Arial Narrow", "Roboto Condensed", "sans-serif-condensed", "Avenir Next Condensed", "AvenirNextCondensed-DemiBold", "Helvetica Neue Condensed", "Liberation Sans Narrow", "Helvetica Neue", Arial, sans-serif;
+  --iv-logo: Impact, "Haettenschweiler", "Arial Black", "Avenir Next Condensed", "sans-serif-condensed", sans-serif;
+  --iv-bg: rgba(9, 11, 14, 0.86); --iv-bg2: rgba(22, 26, 31, 0.92); --iv-line: rgba(255, 255, 255, 0.14);
+  --iv-text: #eef1f4; --iv-dim: #9aa3ab; --iv-blue: #79b4e0; --iv-blue2: #3e7db0; --iv-blue-ink: #08131c;
+  --iv-green: #8ac15f; --iv-red: #c8322a; --iv-gold1: #fbe9a0; --iv-gold2: #d4a23a; --iv-gold3: #8a6216;
+  --acc: var(--iv-blue); --font: var(--iv-font); --title: var(--iv-font); --panel: var(--iv-bg);
+}
+body { font-family: var(--iv-font); }
+
+/* ---------- logo: GVG blanco con contorno y «1» dorado ---------- */
+.iv-logo { display: inline-flex; flex-direction: column; align-items: flex-start; user-select: none; }
+.iv-mark { position: relative; display: flex; align-items: flex-end; line-height: .8; }
+.iv-gvg { font: 900 clamp(84px, 11vw, 150px)/.8 var(--iv-logo); letter-spacing: 2px; color: #f4f4f2; -webkit-text-stroke: 3px #050505; text-shadow: 0 4px 0 #050505, 0 10px 24px rgba(0,0,0,.6); }
+.iv-num { margin-left: -6px; font: italic 700 clamp(96px, 12.5vw, 172px)/.78 Georgia, "Times New Roman", serif; color: var(--iv-gold2);
+  background: linear-gradient(180deg, var(--iv-gold1) 0%, var(--iv-gold2) 48%, var(--iv-gold3) 52%, #e7c46a 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  -webkit-text-stroke: 2px #2a1c05; filter: drop-shadow(0 4px 0 #050505) drop-shadow(0 10px 18px rgba(0,0,0,.6)); }
+.iv-sub { margin-top: 10px; font: 700 clamp(13px, 1.3vw, 17px) var(--iv-font); letter-spacing: 7px; color: var(--iv-text); text-shadow: 0 2px 4px #000; }
+.iv-logo.sm .iv-gvg { font-size: 64px; -webkit-text-stroke-width: 2px; } .iv-logo.sm .iv-num { font-size: 74px; } .iv-logo.sm .iv-sub { font-size: 11px; letter-spacing: 5px; margin-top: 6px; }
+.iv-logo.xs .iv-gvg { font-size: 34px; -webkit-text-stroke-width: 1.5px; text-shadow: 0 2px 0 #050505; } .iv-logo.xs .iv-num { font-size: 40px; -webkit-text-stroke-width: 1px; margin-left: -3px; } .iv-logo.xs .iv-sub { display: none; }
+
+/* ---------- pantalla de carga: paneles de arte que se desplazan ---------- */
+#boot { background: #000; display: block; }
+.iv { position: fixed; inset: 0; overflow: hidden; background: #050607; color: var(--iv-text); z-index: 50; font-family: var(--iv-font); }
+.iv-load { transition: opacity .6s; } .iv-load.gone, #boot.gone { opacity: 0; pointer-events: none; }
+.iv-art { position: absolute; inset: 0; }
+.iv-pan { position: absolute; overflow: hidden; background: #111; animation: iv-in .9s cubic-bezier(.2,.8,.2,1) both; }
+.iv-pan.p0 { left: 0; top: 0; bottom: 0; width: 58%; clip-path: polygon(0 0, 100% 0, 86% 100%, 0 100%); }
+.iv-pan.p1 { right: 0; top: 0; width: 50%; height: 52%; clip-path: polygon(16% 0, 100% 0, 100% 100%, 7% 100%); animation-delay: .12s; }
+.iv-pan.p2 { right: 0; bottom: 0; width: 55%; height: 48%; clip-path: polygon(15.3% 0, 100% 0, 100% 100%, 6% 100%); animation-delay: .24s; }
+.iv-pan img { position: absolute; inset: -6%; width: 112%; height: 112%; object-fit: cover; object-position: 50% 35%; filter: contrast(1.35) saturate(.7) brightness(.92); animation: iv-kb 16s ease-in-out infinite alternate; }
+.iv-pan.p1 img { animation-duration: 19s; animation-direction: alternate-reverse; } .iv-pan.p2 img { animation-duration: 22s; }
+.iv-pan::after { content: ""; position: absolute; inset: 0; mix-blend-mode: color; opacity: .62; }
+.iv-t-blue::after { background: #2b5c8a; } .iv-t-amber::after { background: #b1701c; } .iv-t-green::after { background: #3c6b45; } .iv-t-red::after { background: #8e2620; }
+.iv-dots { position: absolute; inset: 0; background-image: radial-gradient(rgba(0,0,0,.45) 1px, transparent 1.3px); background-size: 4px 4px; mix-blend-mode: multiply; }
+.iv-vig { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, rgba(0,0,0,.35), transparent 22%, transparent 62%, rgba(0,0,0,.92)), radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.55)); }
+.iv-corner { position: absolute; right: 4vw; bottom: 6vh; z-index: 3; }
+.iv-loadbar { position: absolute; left: 4vw; bottom: 6vh; z-index: 3; width: min(520px, 54vw); }
+.iv-tip { font: 15px/1.4 var(--iv-font); color: #d5dbe0; text-shadow: 0 2px 3px #000; margin-bottom: 14px; min-height: 42px; max-width: 480px; }
+.iv-tip.in { animation: iv-fade .5s ease-out; }
+.iv-lrow { display: flex; align-items: center; gap: 10px; font: 700 15px var(--iv-font); letter-spacing: 3px; text-transform: uppercase; text-shadow: 0 2px 3px #000; }
+.iv-lrow .mx-pct { margin-left: auto; color: var(--iv-dim); letter-spacing: 1px; }
+.iv-spin { width: 14px; height: 14px; border: 2px solid rgba(255,255,255,.25); border-top-color: var(--iv-blue); border-radius: 50%; animation: iv-rot .8s linear infinite; }
+.iv-track { margin-top: 8px; height: 4px; background: rgba(255,255,255,.14); }
+.iv-track .mx-fill { height: 100%; width: 0; background: linear-gradient(90deg, var(--iv-blue2), var(--iv-blue)); box-shadow: 0 0 10px rgba(121,180,224,.6); }
+.mx-err { color: #ff8a80; }
+
+/* ---------- barra de ayuda de botones ---------- */
+.iv-hints { display: flex; gap: 22px; flex-wrap: wrap; font: 700 13px var(--iv-font); letter-spacing: 1px; text-transform: uppercase; color: var(--iv-dim); }
+.iv-hints span { display: inline-flex; align-items: center; gap: 7px; }
+.iv-hints b { min-width: 22px; height: 22px; padding: 0 6px; display: inline-grid; place-items: center; background: #e8ecef; color: #0b0d10; font: 700 12px var(--iv-font); border-radius: 3px; }
+.iv-hints b.pad { border-radius: 50%; width: 22px; padding: 0; } .iv-hints b.pad.k-ok { background: #6fbf4a; color: #fff; } .iv-hints b.pad.k-back { background: #d0453a; color: #fff; }
+
+/* ---------- menú principal ---------- */
+.panel.main .menu.iv-menu { position: relative; width: 100%; height: 100%; padding: 0; display: block; background: radial-gradient(ellipse at 75% 50%, transparent 40%, rgba(0,0,0,.55)); }
+.iv-menu .iv-side { position: absolute; left: 0; top: 0; bottom: 0; width: min(520px, 46vw); padding: 10vh 4vw 6vh; display: flex; flex-direction: column;
+  background: linear-gradient(90deg, rgba(5,7,9,.92) 0%, rgba(5,7,9,.78) 70%, rgba(5,7,9,0) 100%); }
+.iv-menu .items { margin-top: 6vh; gap: 2px; align-items: stretch; width: 100%; }
+.iv-menu .iv-hints { margin-top: auto; }
+.iv-menu .foot { position: absolute; right: 4vw; bottom: 6vh; max-width: 360px; margin: 0; padding: 0; text-align: right; color: #c9cfd4; font: italic 16px/1.35 Georgia, serif; text-shadow: 0 2px 4px #000; }
+
+/* elementos de menú (principal, pausa y cualquier lista) */
+.mi { position: relative; color: #dfe4e8; background: transparent; font: 700 clamp(17px, 1.7vw, 22px) var(--iv-font); letter-spacing: 2px; text-transform: uppercase; text-shadow: 0 2px 3px rgba(0,0,0,.8);
+  padding: 7px 16px; border: 0; border-left: 3px solid transparent; border-radius: 0; text-align: left; transition: background .1s, color .1s; font-style: normal; }
+.mi:hover, .mi:focus, #ui .mi:focus { outline: none; color: var(--iv-blue-ink); background: linear-gradient(90deg, var(--iv-blue) 0%, #a9d1ef 100%); border-left-color: #fff; text-shadow: none; }
+
+/* ---------- pausa ---------- */
+.panel.pause { width: 100%; height: 100%; max-height: none; display: flex; align-items: center; justify-content: center; background: radial-gradient(ellipse at center, rgba(0,0,0,.35), rgba(0,0,0,.8)); }
+.menu.small.iv-pause { width: min(560px, 92vw); background: var(--iv-bg); border-radius: 0; padding: 0; border-top: 3px solid var(--iv-blue); box-shadow: 0 18px 50px rgba(0,0,0,.6); }
+.iv-pause .iv-bar { display: flex; align-items: center; gap: 16px; padding: 14px 22px; background: rgba(255,255,255,.04); border-bottom: 1px solid var(--iv-line); }
+.iv-pause .iv-crumb { font: 700 20px var(--iv-font); letter-spacing: 4px; text-transform: uppercase; color: var(--iv-text); }
+.iv-pause .iv-info { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font: 700 13px var(--iv-font); letter-spacing: 1px; color: var(--iv-dim); text-transform: uppercase; }
+.iv-pause .iv-cash { color: var(--iv-green); font-size: 16px; }
+.iv-pause .items { margin: 14px 0; padding: 0 12px; gap: 1px; align-items: stretch; }
+.iv-pause .iv-hints { padding: 12px 22px; border-top: 1px solid var(--iv-line); }
+
+/* ---------- paneles: ajustes, partidas, inventario, personaje, misiones, elección, mapa, créditos ---------- */
+.credits, .saves, .settings, .inv, .stats, .missions, .choice, .bigmap, .dead, .docs-ov .docs + .btn {
+  background: var(--iv-bg) !important; border-radius: 0 !important; border: 0; border-top: 3px solid var(--iv-blue); box-shadow: 0 18px 50px rgba(0,0,0,.6); }
+h2 { font: 700 26px var(--iv-font) !important; letter-spacing: 3px; text-transform: uppercase; color: var(--iv-text); margin: 0 0 18px; padding-bottom: 12px; border-bottom: 1px solid var(--iv-line); font-style: normal; }
+h2 small { color: var(--iv-dim); font-size: 14px; letter-spacing: 1px; }
+h4 { color: var(--iv-blue); font: 700 13px var(--iv-font); letter-spacing: 3px; }
+.btn { background: rgba(255,255,255,.07); color: var(--iv-text); border: 1px solid var(--iv-line); border-radius: 0; box-shadow: none; font: 700 15px var(--iv-font); letter-spacing: 2px; text-transform: uppercase; text-shadow: none; }
+.btn:hover, .btn:focus, #ui .btn:focus { background: var(--iv-blue); color: var(--iv-blue-ink); border-color: var(--iv-blue); outline: none; }
+.btn.sm { box-shadow: none; font-size: 12px; } .btn.big { border-radius: 0; } .btn.big small { color: var(--iv-dim); } .btn.big:hover small, .btn.big:focus small { color: var(--iv-blue-ink); }
+#ui [data-a]:focus, #ui input:focus, #ui select:focus { outline: 2px solid var(--iv-blue); outline-offset: 1px; }
+.slot { border-radius: 0; border: 1px solid var(--iv-line); background: rgba(255,255,255,.03); }
+.slot:hover, .slot:focus { background: rgba(121,180,224,.18); border-color: var(--iv-blue); }
+.sn { font: 700 20px var(--iv-font); letter-spacing: 1px; text-transform: uppercase; }
+.item, .skill, .mis { border-radius: 0 !important; border: 1px solid var(--iv-line); background: rgba(255,255,255,.035); }
+.tag { border-radius: 0; background: var(--iv-blue); color: var(--iv-blue-ink); font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
+.xpbar, .relbar { border-radius: 0; background: rgba(255,255,255,.12); } .xpbar > i, .relbar > i, .xpbar div, .relbar div { border-radius: 0; }
+.pips i { border-radius: 0; }
+.rep { font: 700 24px var(--iv-font); color: var(--iv-blue); }
+select { border-radius: 0; background: #1a1e23; border: 1px solid var(--iv-line); }
+input[type=range] { accent-color: var(--iv-blue); }
+.bigmap canvas { border-radius: 0; border: 1px solid var(--iv-line); }
+.credits h1 { font: 900 72px var(--iv-logo) !important; -webkit-text-stroke: 2px #000; }
+.choice h2 { font-size: 22px !important; }
+
+/* ---------- HUD ---------- */
+#radar { filter: drop-shadow(0 4px 10px rgba(0,0,0,.6)); }
+#topright { right: 3vw; top: 3.5vh; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+#money { font: 700 30px var(--iv-font); color: var(--iv-green); -webkit-text-stroke: 0; letter-spacing: 1px; text-shadow: 0 0 2px #000, 0 2px 0 #000, 0 3px 6px rgba(0,0,0,.6); font-style: normal; }
+#weapon { display: flex; align-items: center; gap: 8px; padding: 4px 10px 4px 6px; background: rgba(0,0,0,.45); border-right: 3px solid var(--iv-blue); font: 700 13px var(--iv-font); letter-spacing: 2px; text-transform: uppercase; color: var(--iv-text); }
+#weapon .wic { width: 34px; height: 34px; fill: #f2f2f2; stroke: #000; stroke-width: 1.5; }
+#weapon.pop { animation: iv-pop .35s ease-out; }
+#clock { font: 700 15px var(--iv-font); color: #e8ecef; letter-spacing: 1px; text-shadow: 0 2px 3px #000; }
+#zone { position: absolute; right: 3vw; bottom: 4vh; left: auto; top: auto; font: italic 700 22px var(--iv-font); color: #fff; letter-spacing: 1px; text-transform: none; text-shadow: 0 0 3px #000, 0 2px 4px #000; }
+#objective { top: auto; bottom: 17vh; }
+#objective span { background: none; padding: 0; border: 0 !important; border-radius: 0; font: 700 21px var(--iv-font); color: #fff; letter-spacing: .5px; text-shadow: 0 0 3px #000, 0 2px 3px #000, 0 0 12px rgba(0,0,0,.7); }
+.hint, .notif, #prompt { border-radius: 0 !important; background: rgba(6,8,10,.82) !important; border-left: 3px solid var(--iv-blue); font-family: var(--iv-font); }
+.hint { font-size: 15px; letter-spacing: .3px; }
+.notif { font: 700 14px var(--iv-font); letter-spacing: 1px; text-transform: uppercase; }
+.notif.xp { color: var(--iv-blue); } .notif.cash { color: var(--iv-green); } .notif.bad { color: #ff8a80; border-left-color: var(--iv-red); } .notif.level { color: var(--iv-gold1); border-left-color: var(--iv-gold2); }
+#prompt { font: 700 16px var(--iv-font); letter-spacing: .5px; }
+#prompt b { border-radius: 3px; background: #e8ecef; color: #0b0d10; }
+#flash { font: 700 46px var(--iv-font) !important; letter-spacing: 4px; text-transform: uppercase; font-style: normal !important; -webkit-text-stroke: 0 !important; text-shadow: 0 0 3px #000, 0 3px 6px #000; }
+#combo { font: 700 26px var(--iv-font) !important; letter-spacing: 3px; font-style: normal !important; color: var(--iv-blue) !important; -webkit-text-stroke: 0 !important; text-shadow: 0 0 3px #000, 0 2px 4px #000; }
+#crosshair { background: #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.8); }
+
+/* subtítulos: texto blanco sin caja, nombre en color */
+.sub { background: none !important; padding: 0 !important; border-radius: 0 !important; font: 700 21px/1.35 var(--iv-font) !important; color: #fff; letter-spacing: .3px; text-shadow: 0 0 3px #000, 0 2px 3px #000, 0 0 14px rgba(0,0,0,.8); font-style: normal !important; }
+
+/* bocadillos más sobrios */
+.bubble { border-radius: 2px; font: 700 14px var(--iv-font); background: rgba(245,246,247,.95); color: #111; letter-spacing: .2px; }
+
+/* misión: título, superada (dorado) y fallida (rojo) */
+#mtitle .t { font: 700 clamp(46px, 6vw, 80px) var(--iv-font) !important; letter-spacing: 4px; text-transform: uppercase; font-style: normal !important; color: #fff; -webkit-text-stroke: 0 !important; text-shadow: 0 0 4px #000, 0 4px 10px rgba(0,0,0,.8); }
+#mtitle .t.ok { background: linear-gradient(180deg, var(--iv-gold1) 0%, var(--iv-gold2) 55%, var(--iv-gold3) 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(0 3px 2px #000); text-shadow: none; }
+#mtitle .sub { font: 700 18px var(--iv-font); letter-spacing: 5px; text-transform: uppercase; color: #e8ecef; }
+#mtitle .rw { font: 700 22px var(--iv-font); color: var(--iv-green); letter-spacing: 1px; }
+#center .big { font: 700 64px var(--iv-font) !important; letter-spacing: 6px; text-transform: uppercase; font-style: normal !important; }
+
+/* derrota: K.O. rojo grande sobre fondo desaturado */
+.panel.deadov { background: rgba(0,0,0,.45); backdrop-filter: grayscale(1) contrast(1.1); -webkit-backdrop-filter: grayscale(1) contrast(1.1); }
+.dead { background: none !important; border-top: 0 !important; box-shadow: none !important; }
+.dead .t { font: 900 140px var(--iv-logo) !important; color: var(--iv-red) !important; -webkit-text-stroke: 3px #000; text-shadow: 0 6px 0 #000, 0 12px 30px rgba(0,0,0,.7); letter-spacing: 6px; font-style: normal; }
+.dead p { font: 700 18px var(--iv-font); letter-spacing: 1px; color: #e8ecef; text-shadow: 0 2px 3px #000; }
+
+/* teléfono */
+#phone { border-radius: 14px; } .ph-scr { background: linear-gradient(#1f3346, #0b141c); border-radius: 8px; } .ph-n { font: 700 22px var(--iv-font) !important; font-style: normal !important; }
+#skiphint, #soundtip { font: 700 13px var(--iv-font); letter-spacing: 1px; text-transform: uppercase; }
+#soundtip { border-radius: 0; background: rgba(6,8,10,.85); color: var(--iv-text); border: 0; border-left: 3px solid var(--iv-blue); }
+
+/* ---------- rueda de armas ---------- */
+#wheel { position: absolute; inset: 0; display: none; pointer-events: auto; z-index: 6; }
+#wheel.show { display: block; }
+#wheel .wh-dim { position: absolute; inset: 0; background: radial-gradient(circle at center, rgba(0,0,0,.25), rgba(0,0,0,.72)); backdrop-filter: saturate(.25) blur(1.5px); -webkit-backdrop-filter: saturate(.25) blur(1.5px); }
+#wheel .wh-box { position: absolute; left: 50%; top: 50%; width: min(420px, 82vmin); height: min(420px, 82vmin); transform: translate(-50%, -50%); animation: iv-pop .18s ease-out; }
+#wheel .wh-svg { width: 100%; height: 100%; overflow: visible; }
+.wh-seg { cursor: pointer; } .wh-seg path { fill: rgba(10,13,17,.82); stroke: rgba(255,255,255,.16); stroke-width: 1.2; transition: fill .08s; }
+.wh-seg .wh-ic path { fill: #eef1f4; stroke: #000; stroke-width: 1.5; }
+.wh-seg.empty .wh-ic path { fill: rgba(238,241,244,.22); stroke: none; }
+.wh-seg.hov path { fill: rgba(121,180,224,.92); } .wh-seg.hov .wh-ic path { fill: var(--iv-blue-ink); stroke: none; }
+.wh-seg.empty.hov path { fill: rgba(121,180,224,.35); }
+.wh-seg.eq > path { stroke: var(--iv-gold2); stroke-width: 3; }
+.wh-core { fill: rgba(5,7,9,.92); stroke: rgba(255,255,255,.18); }
+#wheel .wh-center { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 104px; text-align: center; pointer-events: none; }
+.wh-name { font: 700 15px/1.1 var(--iv-font); letter-spacing: 1px; text-transform: uppercase; color: #fff; }
+.wh-state { margin-top: 4px; font: 700 11px var(--iv-font); letter-spacing: 2px; text-transform: uppercase; color: var(--iv-blue); }
+#wheel .wh-help { position: absolute; left: 50%; bottom: 7vh; transform: translateX(-50%); font: 700 13px var(--iv-font); letter-spacing: 1px; text-transform: uppercase; color: var(--iv-dim); text-shadow: 0 2px 3px #000; white-space: nowrap; }
+#wheel .wh-help b { color: #fff; }
+
+/* ---------- animaciones ---------- */
+@keyframes iv-kb { from { transform: scale(1) translate(0, 0); } to { transform: scale(1.08) translate(-2.5%, 1.5%); } }
+@keyframes iv-in { from { opacity: 0; transform: translateX(-3%); } to { opacity: 1; transform: none; } }
+@keyframes iv-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes iv-rot { to { transform: rotate(360deg); } }
+@keyframes iv-pop { from { transform: translate(-50%, -50%) scale(.92); opacity: 0; } to { transform: translate(-50%, -50%) scale(1); opacity: 1; } }
+#weapon.pop { animation-name: iv-fade; }
+@media (prefers-reduced-motion: reduce) { .iv *, #wheel * { animation: none !important; } }
+@media (max-width: 760px) {
+  .iv-pan.p0 { width: 100%; clip-path: none; } .iv-pan.p1, .iv-pan.p2 { display: none; }
+  .iv-menu .iv-side { width: 100%; } .iv-menu .foot { display: none; }
+}

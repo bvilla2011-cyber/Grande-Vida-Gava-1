@@ -1,10 +1,10 @@
 // Punto de entrada.
 import { Game } from './game/game.js';
 import { PadNav } from './ui/padnav.js';
-import { loaderHTML, runLoader } from './ui/maxi.js';
+import { loaderHTML, runLoader } from './ui/theme.js';
 
 const boot = document.getElementById('boot');
-boot.innerHTML = loaderHTML('LEVANTANDO GAVÀ'); const bootRun = runLoader(boot, { minMs: 1800 });
+boot.innerHTML = loaderHTML('Levantando Gavà'); const bootRun = runLoader(boot, { minMs: 1800 });
 try {
   const game = new Game(document.getElementById('game'));
   window.game = game; // útil para depurar desde la consola

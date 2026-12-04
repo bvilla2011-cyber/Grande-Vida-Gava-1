@@ -2,21 +2,21 @@
 export const DEFAULT_BINDINGS = {
   forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', jump: 'Space', sprint: 'ShiftLeft', crouch: 'ControlLeft',
   interact: 'KeyF', guard: 'KeyR', dodgeL: 'KeyQ', dodgeR: 'KeyE', push: 'KeyV', inventory: 'Tab', map: 'KeyM',
-  missions: 'KeyJ', stats: 'KeyK', pause: 'Escape', quicksave: 'F5',
+  missions: 'KeyJ', stats: 'KeyK', pause: 'Escape', quicksave: 'F5', weapons: 'KeyT',
 };
 export const ACTION_LABELS = {
   forward: 'Avanzar', back: 'Retroceder', left: 'Izquierda', right: 'Derecha', jump: 'Saltar', sprint: 'Correr', crouch: 'Agacharse',
   interact: 'Interactuar', guard: 'Guardia', dodgeL: 'Esquiva izquierda', dodgeR: 'Esquiva derecha', push: 'Empujón', inventory: 'Inventario',
-  map: 'Mapa', missions: 'Misiones', stats: 'Personaje y habilidades', pause: 'Pausa', quicksave: 'Guardado rápido',
+  map: 'Mapa', missions: 'Misiones', stats: 'Personaje y habilidades', pause: 'Pausa', quicksave: 'Guardado rápido', weapons: 'Rueda de armas (mantener)',
 };
 
 export const DEFAULT_PAD = {
-  btn: { jump: 0, dodge: 1, interact: 2, upper: 3, punchL: 4, punchR: 5, guard: 6, sprint: 7, map: 8, pause: 9, crouch: 10, inventory: 12, missions: 13, push: 14, stats: 15, dpadU: 12, dpadD: 13, dpadL: 14, dpadR: 15 },
+  btn: { jump: 0, dodge: 1, interact: 2, upper: 3, punchL: 4, punchR: 5, guard: 6, sprint: 7, map: 8, pause: 9, weapons: 10, crouch: 11, inventory: 12, missions: 13, push: 14, stats: 15, dpadU: 12, dpadD: 13, dpadL: 14, dpadR: 15 },
   axes: { lx: 0, ly: 1, rx: 2, ry: 3 }, dead: 0.2, sens: 1, invertY: false,
 };
 export const PAD_LABELS = {
   punchL: 'Jab (izquierda)', punchR: 'Directo (derecha)', upper: 'Uppercut', guard: 'Guardia (mantener)', dodge: 'Esquivar', sprint: 'Correr', jump: 'Saltar / Aceptar', interact: 'Interactuar',
-  crouch: 'Agacharse', push: 'Empujón', inventory: 'Inventario', missions: 'Misiones', stats: 'Personaje', map: 'Mapa', pause: 'Pausa / Atrás',
+  weapons: 'Rueda de armas (mantener)', crouch: 'Agacharse', push: 'Empujón', inventory: 'Inventario', missions: 'Misiones', stats: 'Personaje', map: 'Mapa', pause: 'Pausa / Atrás',
   dpadU: 'Menús: arriba', dpadD: 'Menús: abajo', dpadL: 'Menús: izquierda', dpadR: 'Menús: derecha',
 };
 export class Input {
@@ -61,7 +61,7 @@ export class Input {
     return this.enabled ? [dx, dy] : [0, 0];
   }
   // Configuración del mando (editable en Ajustes → Configurar mando)
-  setPadConfig(c) { const d = JSON.parse(JSON.stringify(DEFAULT_PAD)); this.cfg = { ...d, ...(c || {}), btn: { ...d.btn, ...(c?.btn || {}) }, axes: { ...d.axes, ...(c?.axes || {}) } }; }
+  setPadConfig(c) { const d = JSON.parse(JSON.stringify(DEFAULT_PAD)); this.cfg = { ...d, ...(c || {}), btn: { ...d.btn, ...(c?.btn || {}) }, axes: { ...d.axes, ...(c?.axes || {}) } }; if (c?.btn && c.btn.weapons === undefined && this.cfg.btn.crouch === 10) this.cfg.btn.crouch = 11; /* L3 pasa a la rueda de armas */ }
   padDown(a) { const i = this.cfg.btn[a]; return i !== undefined && !!this.pad.buttons[i]; }
   padHit(a) {
     if (a === 'dodgeL' || a === 'dodgeR') { const i = this.cfg.btn.dodge, x = this.pad.axes[0] || 0; return !!this.pad.buttons[i] && !this.pad.prev[i] && (a === 'dodgeL' ? x < -0.3 : x >= -0.3); }

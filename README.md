@@ -36,6 +36,7 @@ Requisitos: navegador con WebGL2 y una gráfica dedicada o integrada reciente. S
 | Espacio · Shift | Saltar · Correr |
 | F | Interactuar |
 | Tab · M · J · K | Inventario · Mapa · Misiones · Personaje y habilidades |
+| T (mantener o tocar) | Rueda de armas: apunta con el ratón y suelta (o clic) para equipar; 1-8 elige directo |
 | Esc · F5 | Pausa · Guardado rápido (fuera de misión) |
 
 Todos los controles de teclado se pueden reasignar en Ajustes. Si el navegador no deja capturar el ratón, mantén pulsado y arrastra para mirar, o usa las flechas.
@@ -54,7 +55,8 @@ Todos los controles de teclado se pueden reasignar en Ajustes. Si el navegador n
 | Cruceta ← · → | Empujón · Personaje |
 | Cruceta ↑ · ↓ | Inventario · Misiones |
 | Start · Select | Pausa · Mapa |
-| L3 | Agacharse |
+| L3 (mantener) | Rueda de armas |
+| R3 | Agacharse |
 
 En menús: cruceta o stick para moverte, A para aceptar, B para volver.
 

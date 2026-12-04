@@ -25,7 +25,7 @@ export class Player extends Actor {
 
   update(dt) {
     const g = this.game, inp = g.input; this.tick(dt); this.dodgeCd -= dt; this.combatT -= dt; this.hurtFlash = Math.max(0, this.hurtFlash - dt * 1.5);
-    const free = !this.controlsLocked && g.mode === 'playing';
+    const free = !this.controlsLocked && g.mode === 'playing' && !g.wheel?.open;
     // mirar
     if (free) { const [lx, ly] = inp.look(); this.yaw += lx; this.pitch = clamp(this.pitch - ly, -1.45, 1.4); }
     this.downBlend = damp(this.downBlend || 0, this.h.down ? 1 : 0, this.h.down ? 4 : 3, dt);

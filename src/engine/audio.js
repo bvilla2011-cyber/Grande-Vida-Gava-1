@@ -290,6 +290,8 @@ export class AudioEngine {
     }, delay * 1000);
     return delay;
   }
+  // para todos los sonidos en bucle (sirenas, alarmas, fuego…): al cambiar de época, cargar o salir al menú
+  stopAllLoops() { for (const h of [...(this.activeLoops || [])]) h.stop(); }
   // bucles posicionales: sirena, alarma de coche, motor de avión, fuego, gentío, pájaros
   loop(kind, pos) {
     const dummy = { update() {}, stop() {}, set() {} }; if (!this.ctx) return dummy;
@@ -305,7 +307,9 @@ export class AudioEngine {
       update: (p) => { if (!h.alive) return; if (p) h.pos = [...p]; let gain = h.vol; if (h.pos) { const dx = h.pos[0] - this.listener.pos[0], dz = h.pos[2] - this.listener.pos[2], d = Math.hypot(dx, dz); gain *= clamp(1 / (1 + (d / range) ** 2 * 3), 0, 1); pan.pan.value = clamp(Math.sin(Math.atan2(dx, -dz) - this.listener.yaw), -1, 1) * 0.8; } g.gain.setTargetAtTime(gain, c.currentTime, 0.1); },
       set: (v) => { h.vol = v; h.update(); },
       stop: () => { h.alive = false; g.gain.setTargetAtTime(0, c.currentTime, 0.2); setTimeout(() => nodes.forEach((n) => { try { n.stop(); } catch (e) { /* */ } }), 800); } };
-    h.update(); return h;
+    h.update(); (this.activeLoops = this.activeLoops || new Set()).add(h);
+    const st = h.stop; h.stop = () => { this.activeLoops.delete(h); st(); };
+    return h;
   }
 }
 export function hashStr(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }

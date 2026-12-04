@@ -20,7 +20,7 @@ export class Traffic {
     const k = type + paint.join(','); if (!this.meshes[k]) this.meshes[k] = this.g.renderer.createMesh(buildVehicle(type, { paint, seed: 3 }));
     return this.meshes[k];
   }
-  clear() { this.cars = []; }
+  clear() { this.stopSounds(); this.cars = []; }
   spawn(o) {
     const T = VEHICLE_TYPES[o.type]; const c = { speed: 0, maxSpeed: 9, t: 0, siren: false, lights: true, alarm: false, ...o, half: [T.wid / 2, T.len / 2], mesh: this.mesh(o.type, o.paint || [0.7, 0.7, 0.72]) };
     this.cars.push(c); return c;
@@ -54,7 +54,7 @@ export class Traffic {
       c.t += c.speed * dt; this.advance(c, dt);
       if (c.t > c.lane.len) c.remove = true;
     }
-    this.cars = this.cars.filter((c) => !c.remove && (c.path || c.parked || !c.lane || distXZ(c.pos, P) < 140 || this.panic));
+    this.cars = this.cars.filter((c) => { const keep = !c.remove && (c.path || c.parked || !c.lane || distXZ(c.pos, P) < 140 || this.panic); if (!keep) { c.sirenSound?.stop(); c.alarmSound?.stop(); c.sirenSound = c.alarmSound = null; } return keep; });
     // sirenas y alarmas
     for (const c of this.cars) { if (c.sirenSound) c.sirenSound.update(c.pos); if (c.alarmSound) c.alarmSound.update(c.pos); }
   }
@@ -66,6 +66,10 @@ export class Traffic {
     return c;
   }
   followPath(c, dt) {
+    // límite de vida: nada con sirena se queda sonando indefinidamente (p. ej. atascado detrás de otro coche)
+    c.life = (c.life || 0) + dt;
+    if (c.vanish && c.life > 45) { c.remove = true; c.sirenSound?.stop(); c.sirenSound = null; return; }
+    if (!c.vanish && c.sirenSound && c.life > 40) { c.sirenSound.stop(); c.sirenSound = null; c.siren = true; }
     const wp = c.path[c.pi]; if (!wp) { c.speed = Math.max(0, c.speed - 8 * dt); if (c.vanish && c.speed === 0) { c.remove = true; c.sirenSound?.stop(); } return; }
     const dx = wp[0] - c.pos[0], dz = wp[1] - c.pos[2], d = Math.hypot(dx, dz);
     if (d < 1.5) { c.pi++; return; }
@@ -74,7 +78,7 @@ export class Traffic {
     c.pos[0] += Math.sin(c.yaw) * c.speed * dt; c.pos[2] += -Math.cos(c.yaw) * c.speed * dt;
   }
   stopAll() { this.panic = true; for (const c of this.cars) { if (!c.path) { c.lane = null; c.parked = true; } } for (const c of this.cars.slice(0, 4)) if (!c.path && Math.random() < 0.7) c.alarmSound = this.g.audio.loop('alarm', c.pos); }
-  stopSounds() { for (const c of this.cars) { c.sirenSound?.stop(); c.alarmSound?.stop(); } }
+  stopSounds() { for (const c of this.cars) { c.sirenSound?.stop(); c.alarmSound?.stop(); c.sirenSound = c.alarmSound = null; } }
   // empuja actores fuera de los vehículos (caja orientada)
   collide(a) {
     for (const c of this.cars) {

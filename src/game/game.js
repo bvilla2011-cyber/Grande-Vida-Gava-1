@@ -56,7 +56,7 @@ export class Game {
     if (this.era === era && !force) return;
     const r = this.renderer, gl = r.gl, keep = this.era === '2026' && era === '2026b' && this.mode !== 'menu';
     for (const m of this.world.meshes) gl.deleteVertexArray(m.vao);
-    this.ui?.clearBubbles(); r.static = []; this.era = era; this.world = new World(r, era); this.world.build();
+    this.ui?.clearBubbles(); if (!keep) this.audio.stopAllLoops(); r.static = []; this.era = era; this.world = new World(r, era); this.world.build();
     const oldActive = this.population.active;
     if (!keep) { for (const a of [...this.npcs, ...this.zombies]) if (!a.isNamed) a.remove(); this.npcs = this.npcs.filter((n) => !n.removed); this.zombies = []; this.dogs = []; this.trains = []; this.traffic.clear(); this.fx.reset(); this.effects.forEach((e) => e.stop && e.stop()); this.effects = []; }
     this.population = new Population(this); this.traffic.panic = era === '2026b'; this.traffic.enabled = era === '2026';
@@ -226,7 +226,7 @@ export class Game {
     if (a === 'resume') return this.resume();
     if (a === 'missions') return this.ui.missions();
     if (a === 'map') return this.ui.map();
-    if (a === 'quitMenu') { this.ui.clearBubbles(); this.mode = 'menu'; this.missions.abort(); this.audio.ctx?.resume(); this.audio.music(null); this.hasSave = !!(await this.saves.latest()); return this.ui.mainMenu(this.hasSave); }
+    if (a === 'quitMenu') { this.ui.clearBubbles(); this.audio.stopAllLoops(); this.traffic.stopSounds(); this.mode = 'menu'; this.missions.abort(); this.audio.ctx?.resume(); this.audio.music(null); this.hasSave = !!(await this.saves.latest()); return this.ui.mainMenu(this.hasSave); }
     if (a === 'quit') { this.ui.openOverlay('<div class="credits"><h2>Hasta la próxima, campeón.</h2><p>Puedes cerrar esta pestaña cuando quieras.</p><button class="btn" data-a="back">Volver al menú</button></div>', { onAction: () => this.ui.mainMenu(this.hasSave) }); }
   }
   async slotAction(mode, slot, meta) {
@@ -262,7 +262,7 @@ export class Game {
   // ---------- partida ----------
   resetWorld() {
     this.missions.abort(); for (const a of [...this.npcs, ...this.zombies]) a.remove(); this.npcs = []; this.zombies = []; this.named = {}; this.population.active.clear();
-    this.traffic.stopSounds(); this.traffic.clear(); this.trains = []; this.effects.forEach((e) => e.stop && e.stop()); this.effects = []; this.fx.reset(); this.dogs = []; this.cinematicBlur(0); this.audio.muffle(0);
+    this.traffic.stopSounds(); this.traffic.clear(); this.audio.stopAllLoops(); this.trains = []; this.effects.forEach((e) => e.stop && e.stop()); this.effects = []; this.fx.reset(); this.dogs = []; this.cinematicBlur(0); this.audio.muffle(0);
     this.flags = {}; this.decisions = {}; this.memory = {}; this.state = { reputation: 0, rel: { gratrock: 20, vecinos: 0, gollais: -20, contrabandistas: 0 } }; this.props = {};
     this.prog.reset(); this.wearOutfit('gris'); this.time = 0; this.playtime = 0; this.training = null; this.marker = null;
     const p = this.player; p.state = 'alive'; p.h.fall = null; p.refreshStats(); p.hp = p.maxHp; p.sta = p.maxSta; p.pitch = 0;

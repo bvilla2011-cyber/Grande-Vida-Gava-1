@@ -138,8 +138,8 @@ export const PROLOGUE = {
       stranger.faceTo(g.player.pos); stranger.h.play('helpUp'); stranger.h.lookAt = g.player.h.headPos;
       await D.lines(P0.stranger, { look: false });
       g.audio.muffle(0, 5); g.cinematicBlur(2.5); const crowd = g.audio.loop('crowd', [I[0] * 0.3 + g.player.pos[0] * 0.7, 0, I[2] * 0.3 + g.player.pos[2] * 0.7]); crowd.set(0.8);
-      const sirens = g.audio.loop('siren', [g.player.pos[0] + 120, 0, g.player.pos[2] - 60]); sirens.set(0.5);
-      g.effects.push({ update() { crowd.update(); sirens.update(); }, draw() {}, done: false, stop() { crowd.stop(); sirens.stop(); } });
+      let sirens = g.audio.loop('siren', [g.player.pos[0] + 120, 0, g.player.pos[2] - 60]); sirens.set(0.5);
+      g.effects.push({ t: 0, update(dt = 1 / 60) { this.t += dt; crowd.update(); if (sirens) { sirens.set(Math.max(0, 0.5 * (1 - (this.t - 25) / 20))); if (this.t > 45) { sirens.stop(); sirens = null; } } }, draw() {}, done: false, stop() { crowd.stop(); sirens?.stop(); } });
       await D.wait(2.5); g.player.h.getUp(); await D.wait(1.2); g.cinematicBlur(0);
       await D.lines(P0.afterCrash, { look: false });
       stranger.setMode('panic'); stranger.scripted = false; stranger.isNamed = false;
